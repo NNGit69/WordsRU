@@ -1,0 +1,3359 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Словоград — Филворды</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(180deg, #c084fc 0%, #8b5cf6 35%, #5b21b6 100%);
+            background-attachment: fixed;
+            background-size: cover;
+            background-position: center;
+            color: #ffffff;
+            min-height: 100vh;
+            margin: 0;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: background 0.4s ease;
+        }
+
+        /* Overlay for custom photo readability & subtle ambient glow */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(circle at 15% 20%, rgba(255, 255, 255, 0.12) 0%, transparent 35%),
+                radial-gradient(circle at 85% 75%, rgba(45, 212, 191, 0.12) 0%, transparent 40%);
+            pointer-events: none;
+            z-index: 0;
+            transition: background 0.3s ease;
+        }
+
+        body.custom-bg-active::before {
+            background: rgba(18, 10, 38, 0.52);
+        }
+
+        .app-shell {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 460px;
+            min-height: 100vh;
+            padding: 12px 14px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(30, 15, 65, 0.25);
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.35);
+            border-radius: 8px;
+        }
+
+        /* Top Theme Banner */
+        .theme-banner {
+            background: linear-gradient(90deg, #22d3ee 0%, #2dd4bf 50%, #22d3ee 100%);
+            color: #0f3d4c;
+            font-weight: 900;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+        }
+
+        /* Dark Purple Target Words Box */
+        .words-panel {
+            background: rgba(42, 18, 86, 0.76);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.25);
+            backdrop-filter: blur(4px);
+        }
+
+        /* Board Container */
+        .board-frame {
+            background: rgba(36, 14, 78, 0.62);
+            border: 3px solid rgba(255, 255, 255, 0.24);
+            border-radius: 20px;
+            padding: 6px;
+            box-shadow: 0 10px 28px rgba(20, 8, 48, 0.48);
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            backdrop-filter: blur(4px);
+        }
+
+        .board-grid {
+            display: grid;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            gap: 5px;
+            position: relative;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        /* Fillwords Letter Tile — строго отдельные скруглённые плитки без мостиков */
+        .tile {
+            position: relative;
+            background: #ffffff;
+            color: #2e2059;
+            border-radius: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 3px 0 rgba(36, 14, 78, 0.34);
+            transition: transform 0.09s ease, background-color 0.14s ease, color 0.14s ease;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        /* Active selection while swiping */
+        .tile.selecting {
+            background: #fde047 !important;
+            color: #422006 !important;
+            transform: scale(0.93);
+            box-shadow: 0 0 14px rgba(253, 224, 71, 0.85);
+            z-index: 15;
+        }
+
+        /* Hint pulse */
+        .tile.hint-glow {
+            animation: hintPulse 1s infinite ease-in-out;
+            box-shadow: 0 0 0 3px #2dd4bf, 0 0 18px rgba(45, 212, 191, 0.9);
+            z-index: 12;
+        }
+
+        /* Locked found word tile (отдельная скруглённая плитка) */
+        .tile.found {
+            box-shadow: 0 3px 0 rgba(20, 10, 45, 0.28), inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+        }
+
+        @keyframes hintPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.07); }
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.75); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-3px); }
+        }
+        .animate-shake {
+            animation: shake 0.3s ease-in-out;
+        }
+
+        /* Mobile glossy buttons */
+        .btn-green {
+            background: linear-gradient(180deg, #84cc16 0%, #4d7c0f 100%);
+            border: 2px solid #d9f99d;
+            box-shadow: 0 4px 0 #365314, 0 6px 12px rgba(0, 0, 0, 0.25);
+            transition: transform 0.1s ease;
+        }
+        .btn-green:active { transform: translateY(2px); }
+
+        .btn-blue {
+            background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+            border: 2px solid #bae6fd;
+            box-shadow: 0 4px 0 #075985, 0 6px 12px rgba(0, 0, 0, 0.25);
+            transition: transform 0.1s ease;
+        }
+        .btn-blue:active { transform: translateY(2px); }
+
+        .btn-amber {
+            background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+            border: 2px solid #fef08a;
+            color: #451a03;
+            box-shadow: 0 4px 0 #92400e, 0 6px 12px rgba(0, 0, 0, 0.25);
+            transition: transform 0.1s ease;
+        }
+        .btn-amber:active { transform: translateY(2px); }
+
+        .btn-purple {
+            background: linear-gradient(180deg, #a855f7 0%, #6b21a8 100%);
+            border: 2px solid #e9d5ff;
+            box-shadow: 0 4px 0 #4c1d95, 0 6px 12px rgba(0, 0, 0, 0.25);
+            transition: transform 0.1s ease;
+        }
+        .btn-purple:active { transform: translateY(2px); }
+
+        .btn-red {
+            background: linear-gradient(180deg, #f87171 0%, #b91c1c 100%);
+            border: 2px solid #fecaca;
+            box-shadow: 0 3px 0 #7f1d1d;
+            transition: transform 0.1s ease;
+        }
+        .btn-red:active { transform: translateY(2px); }
+
+        /* Floating score / coins animation */
+        .float-pop {
+            position: fixed;
+            pointer-events: none;
+            z-index: 100;
+            font-weight: 900;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+            animation: floatUp 1s ease-out forwards;
+        }
+        @keyframes floatUp {
+            0% { transform: translate(-50%, 0) scale(0.8); opacity: 1; }
+            100% { transform: translate(-50%, -55px) scale(1.15); opacity: 0; }
+        }
+
+        /* Background Preview Card */
+        .bg-card {
+            position: relative;
+            height: 54px;
+            border-radius: 12px;
+            border: 2px solid rgba(255, 255, 255, 0.22);
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.12s ease, border-color 0.15s ease;
+        }
+        .bg-card:active { transform: scale(0.95); }
+        .bg-card.active-bg {
+            border-color: #fde047;
+            box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.5);
+        }
+        .bg-card.locked-bg {
+            filter: grayscale(0.75) brightness(0.6);
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <!-- Top Header: RPG Rank | Level Emblem | Coins + Settings -->
+        <header class="flex items-center justify-between gap-2 pt-1">
+            <!-- RPG Rank Pill (opens upgrades) -->
+            <button id="openShopTopBtn" class="flex items-center gap-1.5 bg-purple-950/65 hover:bg-purple-900/75 border-2 border-purple-300/35 px-2.5 py-1.5 rounded-2xl transition active:scale-95">
+                <span class="text-base">⚒️</span>
+                <div class="text-left leading-tight">
+                    <div id="rankLabel" class="text-[11px] font-extrabold text-amber-300 max-w-[78px] truncate">Ученик</div>
+                    <div class="w-14 h-1.5 bg-purple-950 rounded-full overflow-hidden mt-0.5">
+                        <div id="xpBar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+            </button>
+
+            <!-- Center Level Emblem -->
+            <div class="flex flex-col items-center">
+                <div class="w-11 h-11 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 border-2 border-white/80 shadow-lg flex items-center justify-center text-xl">
+                    <span id="themeIcon">🌿</span>
+                </div>
+                <span id="levelTitle" class="text-xs font-black tracking-wider uppercase mt-0.5 drop-shadow">УРОВЕНЬ 1</span>
+            </div>
+
+            <!-- Coins + Settings -->
+            <div class="flex items-center gap-1.5">
+                <button id="openShopCoinBtn" class="flex items-center gap-1 bg-purple-950/65 hover:bg-purple-900/75 border-2 border-amber-300/50 px-2.5 py-1.5 rounded-2xl transition active:scale-95">
+                    <span class="w-5 h-5 rounded-full bg-amber-400 text-amber-950 font-black text-xs flex items-center justify-center shadow">🪙</span>
+                    <span id="coinsDisplay" class="font-black text-amber-300 text-sm">50</span>
+                </button>
+                <button id="openSettingsBtn" aria-label="Настройки" class="w-9 h-9 rounded-2xl bg-purple-950/65 hover:bg-purple-900/75 border-2 border-purple-300/35 flex items-center justify-center text-lg transition active:scale-95">
+                    ⚙️
+                </button>
+            </div>
+        </header>
+
+        <!-- Theme Banner & Target Words Panel -->
+        <section class="rounded-2xl overflow-hidden shadow-lg">
+            <div class="theme-banner text-center py-1 text-xs sm:text-sm">
+                ТЕМА: <span id="themeName">ПРИРОДА</span>
+            </div>
+            <div id="targetWordsPanel" class="words-panel px-3 py-2.5 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1.5 min-h-[62px]">
+                <!-- Target words (dots -> revealed clickable words) -->
+            </div>
+        </section>
+
+        <!-- Current Dragged Word Pill / Riddle Pill -->
+        <div class="h-7 flex items-center justify-center">
+            <div id="liveWordPill" class="hidden px-4 py-0.5 rounded-full bg-amber-400 text-purple-950 font-black text-sm tracking-widest uppercase shadow-md">
+                СЛОВО
+            </div>
+            <div id="riddleHintPill" class="hidden px-3 py-0.5 rounded-full bg-teal-400/25 border border-teal-300/60 text-teal-100 text-xs font-bold truncate max-w-full cursor-pointer" title="Нажмите, чтобы прочитать полностью">
+                🔮 Загадка...
+            </div>
+        </div>
+
+        <!-- Fillwords Grid -->
+        <main class="board-frame" id="boardFrame">
+            <div id="boardGrid" class="board-grid">
+                <!-- Tiles rendered by JS -->
+            </div>
+        </main>
+
+        <!-- Bonus / Extra Found Words Section (under the level board) -->
+        <section class="words-panel rounded-2xl p-2.5">
+            <div class="flex items-center justify-between mb-1.5 px-1">
+                <span class="text-[11px] font-extrabold uppercase tracking-wide text-purple-200">
+                    📖 Найденные слова <span id="bonusCount" class="text-amber-300">(0)</span>
+                </span>
+                <span class="text-[10px] text-purple-300">Нажмите на слово → значение</span>
+            </div>
+            <div id="bonusWordsList" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                <span class="text-[11px] text-purple-300/80 px-1">Слова не из темы уровня будут собираться здесь за +1 🪙</span>
+            </div>
+        </section>
+
+        <!-- Bottom Action Bar: Hints -->
+        <footer class="grid grid-cols-3 gap-2.5 mt-auto pt-1">
+            <button id="hintRiddleBtn" class="btn-blue rounded-2xl py-2 px-2 flex flex-col items-center justify-center leading-tight">
+                <span class="text-xs font-black uppercase">🔮 Загадка</span>
+                <span id="riddleCostLabel" class="text-[10px] font-bold text-sky-100 mt-0.5">10 🪙</span>
+            </button>
+
+            <button id="hintLetterBtn" class="btn-green rounded-2xl py-2 px-2 flex flex-col items-center justify-center leading-tight">
+                <span class="text-xs font-black uppercase">💡 Буква</span>
+                <span id="letterCostLabel" class="text-[10px] font-bold text-lime-100 mt-0.5">15 🪙</span>
+            </button>
+
+            <button id="hintWordBtn" class="btn-amber rounded-2xl py-2 px-2 flex flex-col items-center justify-center leading-tight">
+                <span class="text-xs font-black uppercase">✨ Слово</span>
+                <span id="wordCostLabel" class="text-[10px] font-extrabold text-amber-950/80 mt-0.5">35 🪙</span>
+            </button>
+        </footer>
+    </div>
+
+    <!-- Modal: Word Definition -->
+    <div id="defModal" class="fixed inset-0 bg-purple-950/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-gradient-to-b from-purple-800 to-purple-950 border-2 border-purple-300/40 max-w-sm w-full rounded-3xl p-5 shadow-2xl animate-pop relative">
+            <button id="closeDefBtn" class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-purple-900/80 hover:bg-purple-700 text-purple-200 font-bold text-lg flex items-center justify-center">&times;</button>
+            <span id="defSource" class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-teal-400/20 text-teal-300 border border-teal-300/40 mb-1.5">Словарь</span>
+            <h2 id="defTitle" class="text-2xl font-black text-amber-300 capitalize mb-3">Слово</h2>
+            <div class="bg-purple-950/70 border border-purple-400/25 rounded-2xl p-3.5 mb-4">
+                <p id="defText" class="text-sm text-purple-100 leading-relaxed font-semibold">Значение слова...</p>
+            </div>
+            <button id="okDefBtn" class="btn-green w-full py-2.5 rounded-2xl font-black text-sm uppercase">Понятно</button>
+        </div>
+    </div>
+
+    <!-- Modal: RPG Upgrades Shop -->
+    <div id="shopModal" class="fixed inset-0 bg-purple-950/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-gradient-to-b from-purple-800 to-purple-950 border-2 border-purple-300/40 max-w-sm w-full rounded-3xl p-5 shadow-2xl animate-pop max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+                <div>
+                    <h2 class="text-xl font-black text-amber-300">⚒️ Прокачка</h2>
+                    <p id="shopStatsSummary" class="text-xs text-purple-200 font-semibold">Звание: Ученик • Слов: 0</p>
+                </div>
+                <button id="closeShopBtn" class="w-8 h-8 rounded-full bg-purple-900/80 hover:bg-purple-700 text-purple-200 font-bold text-lg flex items-center justify-center">&times;</button>
+            </div>
+            <div id="shopList" class="space-y-2.5 overflow-y-auto pr-1 flex-1">
+                <!-- Shop upgrades rendered by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Settings (Backgrounds, Custom Photo, Grid Size, Save Transfer) -->
+    <div id="settingsModal" class="fixed inset-0 bg-purple-950/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-gradient-to-b from-purple-800 to-purple-950 border-2 border-purple-300/40 max-w-sm w-full rounded-3xl p-5 shadow-2xl animate-pop max-h-[88vh] flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-xl font-black text-amber-300">⚙️ Настройки</h2>
+                <button id="closeSettingsBtn" class="w-8 h-8 rounded-full bg-purple-900/80 hover:bg-purple-700 text-purple-200 font-bold text-lg flex items-center justify-center">&times;</button>
+            </div>
+
+            <div class="space-y-4 overflow-y-auto pr-1 flex-1">
+                <!-- Section 1: Grid Size (unlocked at 6x6 / level 12+) -->
+                <div class="bg-purple-950/60 border border-purple-400/25 rounded-2xl p-3">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-black uppercase text-teal-300">📐 Размер поля</span>
+                        <span id="gridUnlockBadge" class="text-[10px] font-bold text-purple-300">Откроется на 12 ур.</span>
+                    </div>
+                    <div id="gridSizeButtons" class="grid grid-cols-4 gap-1.5">
+                        <!-- Rendered by JS -->
+                    </div>
+                    <div id="rebuildNowWrap" class="hidden mt-2">
+                        <button id="rebuildNowBtn" class="btn-blue w-full py-1.5 rounded-xl text-[11px] font-black uppercase">
+                            Применить к текущему уровню
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Section 2: Preset Backgrounds -->
+                <div class="bg-purple-950/60 border border-purple-400/25 rounded-2xl p-3">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-black uppercase text-teal-300">🎨 Фон игры</span>
+                        <span id="bgCountLabel" class="text-[10px] font-bold text-amber-300">1/14</span>
+                    </div>
+                    <div id="bgGrid" class="grid grid-cols-2 gap-2">
+                        <!-- Backgrounds rendered by JS -->
+                    </div>
+                </div>
+
+                <!-- Section 3: Custom Photo Background (Level 25+) -->
+                <div class="bg-purple-950/60 border border-purple-400/25 rounded-2xl p-3">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-black uppercase text-teal-300">🖼️ Свой фон</span>
+                        <span id="customBgStatus" class="text-[10px] font-bold text-purple-300">Откроется на 25 ур.</span>
+                    </div>
+                    <div id="customBgControls">
+                        <!-- Rendered by JS -->
+                    </div>
+                    <input type="file" id="customBgInput" accept="image/*" class="hidden">
+                </div>
+
+                <!-- Section 4: Progress Transfer (Export / Import) -->
+                <div class="bg-purple-950/60 border border-purple-400/25 rounded-2xl p-3">
+                    <span class="text-xs font-black uppercase text-teal-300 block mb-2">💾 Перенос прогресса</span>
+                    <div class="grid grid-cols-2 gap-2 mb-2">
+                        <button id="exportSaveBtn" class="btn-purple py-2 px-2 rounded-xl text-[11px] font-black uppercase">
+                            📋 Скопировать код
+                        </button>
+                        <button id="toggleImportBtn" class="btn-blue py-2 px-2 rounded-xl text-[11px] font-black uppercase">
+                            📥 Загрузить код
+                        </button>
+                    </div>
+                    <div id="importBox" class="hidden space-y-2 mt-2">
+                        <textarea id="importCodeInput" rows="3" placeholder="Вставьте код сохранения сюда..." class="w-full rounded-xl bg-purple-950 border border-purple-400/40 p-2 text-xs text-white focus:outline-none focus:border-amber-300 select-text"></textarea>
+                        <button id="applyImportBtn" class="btn-green w-full py-2 rounded-xl text-xs font-black uppercase">
+                            Применить сохранение
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Level Complete -->
+    <div id="winModal" class="fixed inset-0 bg-purple-950/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-gradient-to-b from-purple-700 to-purple-950 border-2 border-amber-300/60 max-w-xs w-full rounded-3xl p-5 text-center shadow-2xl animate-pop">
+            <div class="text-5xl mb-1.5">🏆</div>
+            <h2 id="winTitle" class="text-2xl font-black text-amber-300 mb-1">Уровень пройден!</h2>
+            <p id="winSubtitle" class="text-xs text-purple-100 font-semibold mb-3">Все слова темы найдены!</p>
+
+            <div class="bg-purple-950/60 rounded-2xl p-3 mb-3 flex justify-around border border-purple-400/25">
+                <div>
+                    <div class="text-[11px] text-purple-300 font-bold">Награда</div>
+                    <div id="winCoins" class="text-lg font-black text-amber-300">+6 🪙</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-purple-300 font-bold">Опыт</div>
+                    <div id="winXp" class="text-lg font-black text-emerald-300">+20 XP</div>
+                </div>
+            </div>
+
+            <!-- New Background Drop Card -->
+            <div id="bgDropBox" class="hidden bg-purple-950/75 border-2 border-teal-300/60 rounded-2xl p-3 mb-3 text-left animate-pop">
+                <div class="text-[11px] font-black uppercase text-teal-300 mb-1.5">🎁 Выпал новый фон!</div>
+                <div class="flex items-center gap-2.5">
+                    <div id="bgDropPreview" class="w-12 h-12 rounded-xl border-2 border-white/60 shrink-0 shadow"></div>
+                    <div class="min-w-0 flex-1">
+                        <div id="bgDropName" class="text-sm font-black text-white truncate">Северное сияние</div>
+                        <button id="bgDropEquipBtn" class="btn-amber mt-1 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase">
+                            Установить сразу
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <button id="nextLevelBtn" class="btn-green w-full py-3 rounded-2xl font-black text-base uppercase tracking-wide">
+                Следующий уровень ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-purple-950/95 border border-amber-300/50 text-xs sm:text-sm font-bold text-amber-200 shadow-xl transition-all duration-250 opacity-0 pointer-events-none translate-y-3 whitespace-nowrap max-w-[92vw] truncate">
+        Сообщение
+    </div>
+
+    <script>
+    /**
+     * ============================================================================
+     * СЛОВОГРАД — ФИЛВОРДЫ (Обновлённая версия)
+     * ============================================================================
+     */
+
+    // ============================================================================
+    // 1. КОЛЛЕКЦИЯ ИЗ 14 ПРЕДУСТАНОВЛЕННЫХ ФОНОВ
+    // ============================================================================
+    const BACKGROUNDS = [
+        {
+            id: 'classic',
+            name: 'Классический фиолетовый',
+            css: 'linear-gradient(180deg, #c084fc 0%, #8b5cf6 35%, #5b21b6 100%)'
+        },
+        {
+            id: 'aurora',
+            name: 'Северное сияние',
+            css: 'linear-gradient(160deg, #0f172a 0%, #0d9488 45%, #6366f1 80%, #1e1b4b 100%)'
+        },
+        {
+            id: 'sunset_neon',
+            name: 'Закатный неон',
+            css: 'linear-gradient(180deg, #fb7185 0%, #c026d3 50%, #3b0764 100%)'
+        },
+        {
+            id: 'emerald_forest',
+            name: 'Изумрудный лес',
+            css: 'linear-gradient(180deg, #34d399 0%, #059669 45%, #064e3b 100%)'
+        },
+        {
+            id: 'deep_space',
+            name: 'Глубокий космос',
+            css: 'radial-gradient(circle at 20% 25%, #312e81 0%, transparent 45%), radial-gradient(circle at 80% 70%, #581c87 0%, transparent 45%), linear-gradient(180deg, #090d1f 0%, #111827 100%)'
+        },
+        {
+            id: 'rose_quartz',
+            name: 'Розовый кварц',
+            css: 'linear-gradient(180deg, #f9a8d4 0%, #ec4899 48%, #831843 100%)'
+        },
+        {
+            id: 'night_ocean',
+            name: 'Ночной океан',
+            css: 'linear-gradient(180deg, #38bdf8 0%, #0284c7 40%, #0c4a6e 80%, #082f49 100%)'
+        },
+        {
+            id: 'fire_amber',
+            name: 'Огненный янтарь',
+            css: 'linear-gradient(180deg, #fbbf24 0%, #ea580c 52%, #7c2d12 100%)'
+        },
+        {
+            id: 'lavender_mist',
+            name: 'Лавандовый туман',
+            css: 'linear-gradient(180deg, #ddd6fe 0%, #818cf8 50%, #3730a3 100%)'
+        },
+        {
+            id: 'ice_crystal',
+            name: 'Ледяной кристалл',
+            css: 'linear-gradient(165deg, #67e8f9 0%, #06b6d4 45%, #164e63 100%)'
+        },
+        {
+            id: 'cyberpunk',
+            name: 'Киберпанк',
+            css: 'linear-gradient(135deg, #0f172a 0%, #701a75 48%, #0e7490 100%)'
+        },
+        {
+            id: 'sakura',
+            name: 'Сакура',
+            css: 'linear-gradient(180deg, #fbcfe8 0%, #f472b6 45%, #9d174d 100%)'
+        },
+        {
+            id: 'golden_dunes',
+            name: 'Золотые дюны',
+            css: 'linear-gradient(180deg, #fde68a 0%, #d97706 50%, #78350f 100%)'
+        },
+        {
+            id: 'royal_velvet',
+            name: 'Королевский бархат',
+            css: 'linear-gradient(180deg, #7e22ce 0%, #4c1d95 50%, #1e1b4b 100%)'
+        }
+    ];
+
+    // ============================================================================
+    // 2. 12 ТЕМАТИЧЕСКИХ СЛОВАРЕЙ (450+ тематических слов с толкованиями)
+    // ============================================================================
+    const THEMES = [
+        {
+            id: 'nature',
+            name: 'ПРИРОДА',
+            icon: '🌿',
+            words: `
+лес:Большое пространство, заросшее деревьями.
+река:Большой природный водный поток, текущий в русле.
+гора:Значительное возвышение земной поверхности с вершиной.
+море:Большая часть океана, вдающаяся в сушу.
+луг:Участок земли, покрытый густой травой и цветами.
+ива:Дерево с гибкими ветвями, часто растущее у воды.
+дуб:Могучее лиственное дерево с прочной древесиной и желудями.
+бор:Густой хвойный, преимущественно сосновый лес.
+мох:Небольшое стелющееся растение, растущее во влажных местах.
+лёд:Замёрзшая вода в твёрдом состоянии.
+пар:Газообразное состояние воды при нагревании.
+небо:Видимое над Землёй воздушное пространство.
+снег:Белые пушистые кристаллики льда, выпадающие зимой.
+роса:Мелкие капли воды, оседающие на траве на рассвете.
+иней:Тонкий слой ледяных кристаллов на ветках в мороз.
+туча:Большое тёмное облако, предвещающее дождь или грозу.
+гром:Сильный раскатистый звук, сопровождающий молнию.
+заря:Яркое освещение неба перед восходом или после заката.
+луна:Естественный спутник Земли, светящийся ночью.
+степь:Обширное безлесное равнинное пространство с травой.
+тайга:Обширный дикий хвойный лес северных широт.
+озеро:Природный водоём, окружённый со всех сторон сушей.
+ветер:Движение потоков воздуха в атмосфере.
+гроза:Атмосферное явление с молниями, громом и ливнем.
+закат:Заход солнца за горизонт и вечернее сияние неба.
+трава:Невысокое зелёное растение с мягким стеблем.
+сосна:Высокое стройное хвойное дерево с длинной хвоей.
+дождь:Атмосферные осадки в виде капель воды.
+туман:Густое скопление мелких капель воды у самой земли.
+ручей:Небольшой естественный поток проточной воды.
+волна:Водяной вал, образуемый ветром на поверхности моря.
+скала:Высокая крутая каменная глыба с острыми выступами.
+земля:Наша планета, суша или плодородная почва.
+почва:Верхний плодородный слой земной коры.
+песок:Сыпучая порода из мелких зёрен кварца.
+глина:Пластичная горная порода для лепки и керамики.
+радуга:Разноцветная дуга на небе после дождя.
+облако:Скопление мельчайших капель воды в небе.
+цветок:Яркая, красивая часть растения, дающая семена.
+берёза:Лиственное дерево с белой корой и тонким стволом.
+остров:Участок суши, со всех сторон окружённый водой.
+долина:Вытянутое углубление между горами или вдоль реки.
+метель:Сильный ветер со снегом, зимняя вьюга.
+звезда:Раскалённое небесное тело, светящееся собственным светом.
+солнце:Главная звезда нашей системы, дарящая свет и тепло.
+камень:Твёрдая горная порода, булыжник.
+родник:Природный водный источник, бьющий из-под земли.
+молния:Гигантский электрический разряд во время грозы.
+рассвет:Время суток перед восходом солнца, начало утра.
+равнина:Ровная обширная поверхность земли без гор.
+пустыня:Обширная засушливая область с песками.
+`
+        },
+        {
+            id: 'city',
+            name: 'ГОРОД',
+            icon: '🏙️',
+            words: `
+дом:Здание для жилья, родной очаг.
+зал:Большое просторное помещение для собраний.
+сад:Участок земли с деревьями и цветами.
+мэр:Глава городской администрации.
+двор:Участок земли при доме, окружённый постройками.
+парк:Большой ухоженный сад с аллеями для прогулок.
+мост:Сооружение для переправы через реку или дорогу.
+храм:Величественное здание для богослужений.
+банк:Финансовое учреждение для хранения денег.
+кафе:Небольшое заведение для отдыха и перекуса.
+арка:Дугообразное перекрытие проёма в стене или здании.
+окно:Застеклённый проём в стене для света и воздуха.
+кино:Кинотеатр или искусство создания фильмов.
+цирк:Круглое здание с ареной для представлений.
+сквер:Небольшой уютный городской сад.
+улица:Пространство между рядами домов в городе.
+башня:Высокое узкое архитектурное сооружение.
+театр:Здание для показа сценических спектаклей.
+музей:Учреждение для хранения памятников истории и искусства.
+метро:Подземная городская железная дорога.
+школа:Учебное заведение, где дети получают знания.
+рынок:Место торговли различными товарами.
+завод:Крупное промышленное предприятие.
+отель:Гостиница для временного проживания путешественников.
+фасад:Лицевая, парадная сторона здания.
+крыша:Верхнее покрытие здания, защищающее от дождя.
+дверь:Подвижная створка, закрывающая вход в помещение.
+стена:Вертикальная часть здания, разделяющая помещения.
+шоссе:Широкая благоустроенная автомобильная дорога.
+аллея:Дорога, обсаженная по обеим сторонам деревьями.
+почта:Учреждение для пересылки писем и посылок.
+здание:Архитектурное сооружение, постройка.
+вокзал:Большое здание для обслуживания пассажиров.
+фонарь:Уличный осветительный прибор.
+аптека:Учреждение, где продают лекарства.
+дворец:Величественное здание, резиденция правителей.
+балкон:Выступающая из стены здания площадка с перилами.
+дорога:Полоса земли, предназначенная для передвижения.
+фонтан:Струя воды, красиво бьющая вверх на площади.
+трамвай:Городской рельсовый электрический транспорт.
+автобус:Многоместный пассажирский автомобиль.
+площадь:Большое открытое ровное пространство в городе.
+столица:Главный город государства.
+проспект:Широкая, прямая и длинная городская улица.
+`
+        },
+        {
+            id: 'music',
+            name: 'МУЗЫКА',
+            icon: '🎵',
+            words: `
+хор:Большой коллектив певцов, поющих вместе.
+рок:Энергичное направление в современной музыке.
+тон:Высота музыкального звука.
+лад:Строй и гармония в музыке.
+бас:Самый низкий мужской певческий голос.
+хит:Очень популярная песня или мелодия.
+нота:Графический знак для записи музыкального звука.
+звук:Колебания воздуха, воспринимаемые органами слуха.
+ритм:Равномерное чередование звуков и пауз.
+такт:Единица музыкального метра и ритма.
+темп:Скорость исполнения музыкального произведения.
+соло:Музыкальная партия, исполняемая одним артистом.
+трио:Музыкальный ансамбль из трёх исполнителей.
+гимн:Торжественная песня, символ государства.
+джаз:Музыкальный стиль с яркой импровизацией.
+арфа:Древний щипковый музыкальный инструмент.
+лира:Древнегреческий струнный музыкальный инструмент.
+звон:Громкий мелодичный звук колокола.
+гамма:Последовательный ряд музыкальных звуков.
+песня:Стихотворное произведение, исполняемое голосом.
+вальс:Плавный парный танец в ритме три четверти.
+опера:Музыкальный спектакль, в котором актёры поют.
+балет:Вид искусства, основанный на танце и музыке.
+рояль:Большой концертный клавишный инструмент.
+труба:Медный духовой музыкальный инструмент.
+бубен:Ударный инструмент в виде обруча с кожей.
+голос:Звук, производимый голосовыми связками при пении.
+певец:Человек, профессионально занимающийся пением.
+сцена:Площадка для выступления музыкантов и актёров.
+афиша:Объявление о концерте или спектакле.
+мотив:Запоминающаяся короткая мелодия.
+трель:Переливчатое быстрое чередование двух звуков.
+пауза:Временная остановка в звучании музыки.
+аккорд:Одновременное гармоничное звучание нескольких нот.
+гитара:Струнный щипковый музыкальный инструмент.
+флейта:Духовой инструмент с нежным высоким звуком.
+струна:Туго натянутая нить музыкального инструмента.
+куплет:Отдельная часть песни со своими словами.
+припев:Повторяющаяся главная часть песни.
+барабан:Ударный инструмент с натянутой мембраной.
+скрипка:Изящный смычковый музыкальный инструмент.
+оркестр:Большой коллектив музыкантов, играющих вместе.
+мелодия:Красивая последовательность музыкальных звуков.
+концерт:Публичное выступление музыкантов и певцов.
+гармонь:Народный клавишно-пневматический инструмент.
+`
+        },
+        {
+            id: 'animals',
+            name: 'ЖИВОТНЫЕ',
+            icon: '🦊',
+            words: `
+кот:Домашнее животное семейства кошачьих.
+пёс:Собака, верный друг человека.
+лев:Крупный хищник, царь зверей.
+кит:Самое крупное морское млекопитающее на Земле.
+рак:Пресноводное животное с клешнями.
+сом:Очень крупная пресноводная рыба с усами.
+жук:Насекомое с твёрдыми передними крыльями.
+оса:Жалящее насекомое с жёлтыми полосками.
+бык:Крупное рогатое животное, самец коровы.
+тигр:Крупный полосатый хищник семейства кошачьих.
+волк:Крупный лесной хищник семейства псовых.
+лиса:Хищный зверь с рыжим мехом и пушистым хвостом.
+заяц:Небольшой пугливый зверёк с длинными ушами.
+крот:Небольшой слепой зверёк, роющий подземные ходы.
+лось:Крупный лесной олень с ветвистыми рогами.
+зубр:Крупный дикий лесной бык.
+конь:Лошадь, быстрое благородное животное.
+мышь:Небольшой серый грызун с длинным хвостом.
+барс:Снежный леопард, горный хищник.
+рысь:Хищная лесная кошка с кисточками на ушах.
+пума:Крупная грациозная дикая кошка Америки.
+слон:Самое крупное сухопутное животное с хоботом.
+енот:Пушистый зверёк с полосатым хвостом.
+лама:Южноамериканское животное, родственник верблюда.
+овца:Домашнее животное, дающее густую шерсть.
+коза:Домашнее рогатое животное, дающее молоко.
+сова:Ночная хищная птица, символ мудрости.
+грач:Крупная чёрная перелётная птица.
+утка:Водоплавающая птица с широким клювом.
+гусь:Крупная водоплавающая птица с длинной шеей.
+краб:Морское ракообразное с панцирем и клешнями.
+щука:Хищная пресноводная рыба с острыми зубами.
+карп:Крупная прудовая рыба.
+удав:Крупная сильная неядовитая змея.
+паук:Животное, плетущее тонкую паутину.
+морж:Арктическое морское животное с бивнями.
+олень:Грациозное животное с ветвистыми рогами.
+кабан:Дикая лесная свинья с клыками.
+бобёр:Грызун, строящий плотины на реках.
+белка:Лесной грызун с пушистым хвостом.
+крыса:Крупный сообразительный грызун.
+хомяк:Пушистый грызун с защёчными мешками.
+жираф:Самое высокое животное с длинной шеей.
+зебра:Дикая африканская лошадь в полоску.
+панда:Редкий чёрно-белый бамбуковый медведь.
+орёл:Крупная гордая хищная горная птица.
+сокол:Быстрая хищная птица с острым зрением.
+филин:Крупная ночная птица семейства совиных.
+ворон:Крупная чёрная умная птица.
+чайка:Белая морская или речная птица.
+цапля:Болотная птица с длинными ногами.
+акула:Крупная хищная морская рыба.
+окунь:Хищная пресноводная рыба с полосками.
+змея:Пресмыкающееся с длинным гибким телом.
+кобра:Ядовитая змея с капюшоном.
+пчела:Полезное насекомое, делающее мёд.
+дятел:Лесная птица, долбящая кору деревьев.
+корова:Крупное домашнее животное, дающее молоко.
+лебедь:Грациозная белая водоплавающая птица.
+павлин:Птица с огромным ярким веерным хвостом.
+страус:Самая крупная нелетающая птица.
+тюлень:Морское животное с ластами.
+медведь:Крупный всеядный лесной зверь.
+пингвин:Нелетающая морская птица Антарктиды.
+муравей:Маленькое трудолюбивое насекомое.
+`
+        },
+        {
+            id: 'food',
+            name: 'ЕДА',
+            icon: '🍎',
+            words: `
+суп:Жидкое горячее первое блюдо.
+уха:Традиционный русский прозрачный рыбный суп.
+сыр:Питательный молочный продукт.
+мёд:Сладкий продукт, вырабатываемый пчёлами.
+рис:Ценная зерновая культура.
+сок:Жидкость, выжатая из спелых фруктов.
+чай:Ароматный горячий напиток из чайных листьев.
+лук:Огородное растение с острым вкусом.
+борщ:Традиционный густой суп со свёклой.
+каша:Густое кушанье из сваренной крупы.
+плов:Восточное блюдо из риса с мясом и пряностями.
+хлеб:Основной пищевой продукт из муки.
+блин:Тонкая круглая лепёшка из жидкого теста.
+торт:Большое праздничное кондитерское изделие с кремом.
+кекс:Сладкая сдобная выпечка с изюмом.
+мясо:Съедобная мышечная ткань животных.
+рыба:Вкусный и полезный водный продукт.
+яйцо:Питательный продукт в скорлупе.
+соль:Белое кристаллическое вещество для вкуса.
+мука:Измельчённые в порошок зёрна злаков.
+крем:Сладкая воздушная начинка для торта.
+морс:Освежающий напиток из ягодного сока.
+квас:Русский освежающий напиток из хлеба.
+кофе:Ароматный бодрящий напиток из зёрен.
+дыня:Сладкий ароматный жёлтый плод.
+репа:Корнеплодный овощ жёлтого цвета.
+киви:Кисло-сладкий зелёный плод.
+булка:Пшеничный хлеб круглой или овальной формы.
+пирог:Печёное изделие из теста с начинкой.
+вафля:Тонкое сухое печенье с клетчатым узором.
+масло:Жировой продукт из молока или семян.
+сахар:Сладкий кристаллический пищевой продукт.
+крупа:Очищенные зёрна злаков для каши.
+горох:Растение с круглыми зелёными семенами.
+салат:Холодное блюдо из нарезанных овощей.
+какао:Вкусный шоколадный напиток.
+груша:Сладкий сочный плод дерева.
+слива:Сочный плод с косточкой.
+арбуз:Крупный сладкий плод с красной мякотью.
+банан:Сладкий изогнутый тропический плод.
+лимон:Кислый жёлтый цитрусовый плод.
+тыква:Крупный оранжевый плод.
+томат:Сочный красный овощ, помидор.
+перец:Острая пряность или сладкий овощ.
+укроп:Ароматная огородная зелень.
+манго:Сладкий сочный тропический плод.
+пряник:Сладкое медовое печенье с пряностями.
+творог:Полезный кисломолочный продукт.
+фасоль:Бобовое растение с питательными семенами.
+кисель:Густой сладкий ягодный напиток.
+компот:Сладкий напиток из сваренных фруктов.
+яблоко:Сочный плод яблони.
+вишня:Кисло-сладкая тёмно-красная ягода.
+персик:Ароматный сочный плод с бархатной кожицей.
+малина:Сладкая ароматная розовая ягода.
+огурец:Зелёный хрустящий овощ.
+чеснок:Растение с резким запахом и острым вкусом.
+абрикос:Сладкий оранжевый южный плод.
+капуста:Огородное растение в виде плотного кочана.
+`
+        },
+        {
+            id: 'space',
+            name: 'КОСМОС',
+            icon: '🚀',
+            words: `
+мир:Вселенная, земной шар.
+шар:Идеально круглое объёмное тело.
+луч:Узкая полоса света.
+ось:Воображаемая прямая вращения планеты.
+эра:Большой исторический период.
+свет:Лучистая энергия, делающая мир видимым.
+мрак:Полное отсутствие света в глубинах космоса.
+небо:Воздушное и звёздное пространство над Землёй.
+луна:Естественный спутник Земли.
+марс:Четвёртая от Солнца, «красная» планета.
+атом:Мельчайшая частица вещества.
+шлем:Защитный головной убор космонавта.
+земля:Наша родная голубая планета.
+зенит:Наивысшая точка небесной сферы.
+полюс:Точка пересечения оси вращения планеты.
+эфир:Воздушное или космическое пространство.
+полёт:Движение космического корабля.
+венера:Вторая от Солнца планета, самая яркая на небе.
+сатурн:Планета-гигант со знаменитыми кольцами.
+юпитер:Самая большая планета Солнечной системы.
+уран:Ледяная планета-гигант Солнечной системы.
+нептун:Восьмая и самая дальняя планета от Солнца.
+плутон:Карликовая планета на краю Солнечной системы.
+космос:Бескрайнее пространство Вселенной.
+звезда:Раскалённое светящееся небесное тело.
+солнце:Главная звезда нашей системы.
+комета:Небесное тело с ярким светящимся хвостом.
+орбита:Путь движения планеты вокруг звезды.
+ракета:Летательный аппарат с реактивным двигателем.
+кратер:Чашеобразное углубление на Луне или планете.
+метеор:Небесное тело, сгорающее в атмосфере.
+спектр:Радужная полоса разложения света.
+экипаж:Команда космического корабля.
+вакуум:Пространство, свободное от вещества.
+модуль:Отдельный отсек космической станции.
+планета:Крупное небесное тело вокруг звезды.
+спутник:Тело, вращающееся вокруг планеты.
+экватор:Линия, делящая планету на два полушария.
+энергия:Способность совершать работу, сила звёзд.
+болид:Очень яркий метеор, пролетающий по небу.
+квазар:Сверхъяркое ядро далёкой галактики.
+пульсар:Быстро вращающаяся нейтронная звезда.
+`
+        },
+        {
+            id: 'home',
+            name: 'ДОМ И УЮТ',
+            icon: '🏡',
+            words: `
+дом:Здание для жилья, родной очаг.
+пол:Нижнее покрытие в комнате.
+зал:Большая главная комната.
+душ:Устройство для мытья струйками воды.
+стол:Мебель в виде широкой доски на ножках.
+стул:Мебель со спинкой для сидения.
+шкаф:Высокая мебель с дверцами для вещей.
+печь:Устройство для отопления дома и готовки.
+окно:Застеклённый проём в стене.
+плед:Тёплое мягкое покрывало.
+ваза:Изящный сосуд для цветов.
+часы:Прибор для определения времени.
+нож:Режущий столовый инструмент.
+ключ:Инструмент для отпирания замка.
+уют:Тёплая и комфортная домашняя обстановка.
+очаг:Место для огня, символ родного дома.
+мыло:Средство для мытья рук и тела.
+утюг:Прибор для глажения одежды.
+диван:Мягкая мебель для сидения и отдыха.
+полка:Горизонтальная доска для книг.
+лампа:Осветительный прибор для комнаты.
+свеча:Цилиндр из воска с фитилём.
+камин:Комнатная печь с открытой топкой.
+штора:Занавеска на окне от солнца.
+ковёр:Плотное тканое изделие с узором.
+чашка:Небольшой сосуд с ручкой для чая.
+ложка:Столовый прибор для жидкой пищи.
+вилка:Столовый прибор с зубцами.
+миска:Глубокая широкая посуда.
+плита:Кухонное устройство для готовки.
+кухня:Помещение для приготовления пищи.
+крыша:Верхнее покрытие дома.
+порог:Брус в нижней части дверного проёма.
+дверь:Створка, закрывающая вход.
+замок:Механизм для запирания двери.
+тепло:Приятное ощущение уюта и нагрева.
+кресло:Удобный широкий стул с подлокотниками.
+одеяло:Тёплое покрывало для сна.
+зеркало:Гладкая стеклянная поверхность для отражения.
+картина:Произведение живописи на стене.
+чайник:Сосуд для кипячения воды.
+кружка:Сосуд с ручкой для напитков.
+тарелка:Плоская круглая посуда для еды.
+спальня:Комната для сна и отдыха.
+подвал:Помещение ниже уровня земли.
+комната:Отдельное жилое помещение в квартире.
+`
+        },
+        {
+            id: 'travel',
+            name: 'ПУТЕШЕСТВИЯ',
+            icon: '🧭',
+            words: `
+тур:Путешествие по маршруту.
+гид:Экскурсовод, сопровождающий туристов.
+мыс:Участок суши, выступающий в море.
+путь:Дорога, маршрут путешественника.
+рейс:Путь корабля или самолёта по маршруту.
+порт:Место стоянки и разгрузки судов.
+пирс:Причал, выступающий в море.
+море:Огромный солёный водоём.
+маяк:Башня с ярким огнём на берегу для судов.
+яхта:Лёгкое парусное или моторное судно.
+пляж:Песчаный берег для отдыха у воды.
+берег:Край суши у моря или реки.
+океан:Величайшее водное пространство Земли.
+бухта:Небольшой тихий морской залив.
+залив:Часть моря, вдающаяся в сушу.
+катер:Быстроходное моторное судно.
+лодка:Небольшое гребное судно.
+паром:Судно для переправы через реку.
+парус:Полотнище на мачте, ловящее ветер.
+мачта:Высокий столб на корабле.
+каюта:Жилая комната на корабле.
+якорь:Металлическое устройство для удержания судна.
+карта:Изображение земной поверхности.
+поезд:Железнодорожные вагоны с локомотивом.
+вагон:Транспортное средство на рельсах.
+пилот:Лётчик, управляющий самолётом.
+билет:Документ, дающий право на проезд.
+багаж:Вещи, упакованные в дорогу.
+поход:Длительное путешествие пешком.
+тропа:Узкая дорожка в лесу или горах.
+отель:Гостиница для путешественников.
+оазис:Островок зелени посреди пустыни.
+причал:Сооружение у берега для судов.
+остров:Участок суши посреди воды.
+пролив:Узкий водный путь между берегами.
+палуба:Горизонтальное перекрытие корабля.
+компас:Прибор для определения сторон света.
+глобус:Шарообразная модель Земли.
+вокзал:Здание станции для пассажиров.
+костёр:Горящие дрова на привале.
+лагерь:Временное поселение из палаток.
+турист:Человек, путешествующий для познания мира.
+корабль:Крупное морское судно.
+палатка:Переносное жилище из ткани.
+чемодан:Прочный дорожный ящик для вещей.
+пустыня:Обширная жаркая песчаная область.
+`
+        },
+        {
+            id: 'sport',
+            name: 'СПОРТ',
+            icon: '⚽',
+            words: `
+бег:Быстрое передвижение, вид лёгкой атлетики.
+гол:Забитый мяч или шайба в ворота.
+пас:Передача мяча партнёру по команде.
+мяч:Упругий шар для спортивных игр.
+тур:Этап спортивного соревнования.
+шаг:Движение ногой при ходьбе.
+сет:Партия в теннисе или волейболе.
+ринг:Площадка с канатами для бокса.
+корт:Площадка для игры в теннис.
+матч:Спортивное состязание команд.
+игра:Состязание по установленным правилам.
+сила:Физическая мощь спортсмена.
+темп:Скорость выполнения упражнений.
+удар:Резкое движение по мячу или цели.
+блок:Защитный приём в спорте.
+счёт:Результат очков в матче.
+приз:Награда победителю соревнования.
+лыжа:Полоса для скольжения по снегу.
+спорт:Физические упражнения и соревнования.
+старт:Начальный момент забега.
+финиш:Конечная черта дистанции.
+гонка:Соревнование на скорость.
+рывок:Резкое ускорение вперёд.
+табло:Щит со счётом и временем матча.
+раунд:Отрезок времени в боксёрском поединке.
+финал:Решающая часть турнира.
+кубок:Почётная чаша за победу.
+титул:Почётное звание чемпиона.
+борец:Спортсмен, занимающийся борьбой.
+шайба:Плоский диск для игры в хоккей.
+каток:Ледяная площадка для коньков.
+пешка:Младшая фигура в шахматах.
+ладья:Шахматная фигура, ходящая по прямой.
+прыжок:Отталкивание от земли в высоту или длину.
+медаль:Наградной знак за призовое место.
+рекорд:Наивысшее достижение в спорте.
+тренер:Специалист, готовящий спортсменов.
+футбол:Командная игра с мячом ногами.
+хоккей:Динамичная командная игра на льду.
+турнир:Крупное спортивное состязание.
+чемпион:Победитель крупного соревнования.
+марафон:Забег на очень длинную дистанцию.
+шахматы:Интеллектуальная настольная игра.
+`
+        },
+        {
+            id: 'science',
+            name: 'НАУКА',
+            icon: '🔬',
+            words: `
+код:Система условных знаков для шифрования.
+ось:Прямая линия симметрии или вращения.
+вес:Сила притяжения тела к Земле.
+газ:Вещество в газообразном состоянии.
+пар:Газообразное состояние воды.
+атом:Мельчайшая химически неделимая частица.
+опыт:Научный эксперимент или знания.
+факт:Реальное, доказанное явление.
+тест:Испытание для проверки знаний.
+идея:Главная мысль или научный замысел.
+план:Намеченный порядок исследования.
+цикл:Законченный круг повторяющихся явлений.
+мера:Единица измерения величины.
+мозг:Центральный орган мышления.
+нерв:Волокно, передающее сигналы в организме.
+лупа:Увеличительное стекло в оправе.
+наука:Система знаний о законах природы.
+метод:Способ научного познания.
+закон:Устойчивая связь явлений природы.
+разум:Высшая способность мыслить и понимать.
+мысль:Результат размышления, суждение.
+вирус:Мельчайший возбудитель инфекций.
+колба:Стеклянный сосуд для химических опытов.
+лазер:Источник мощного узкого луча света.
+сплав:Однородное соединение металлов.
+гений:Человек высшей творческой одарённости.
+книга:Печатное издание, источник знаний.
+архив:Хранилище старинных документов.
+число:Основное понятие математики.
+цифра:Письменный знак для обозначения числа.
+сумма:Результат сложения чисел.
+термин:Точное научное слово.
+клетка:Основная единица живого организма.
+прибор:Устройство для точных измерений.
+магнит:Тело, притягивающее железо.
+металл:Элемент с блеском и теплопроводностью.
+спектр:Полоса цветов разложения света.
+учёный:Специалист в научной деятельности.
+эрудит:Человек с глубокими разносторонними знаниями.
+алгебра:Раздел математики об уравнениях.
+физика:Наука о фундаментальных законах природы.
+химия:Наука о веществах и их превращениях.
+формула:Запись закона с помощью символов.
+`
+        },
+        {
+            id: 'professions',
+            name: 'ПРОФЕССИИ',
+            icon: '👷',
+            words: `
+гид:Экскурсовод, показывающий достопримечательности.
+шеф:Главный повар или руководитель.
+врач:Специалист, лечащий болезни людей.
+поэт:Писатель, создающий стихотворения.
+швея:Мастерица по пошиву одежды.
+судья:Должностное лицо, вершащее правосудие.
+повар:Специалист по приготовлению пищи.
+пилот:Лётчик, управляющий воздушным судном.
+актёр:Артист, исполняющий роли в театре и кино.
+певец:Исполнитель вокальных произведений.
+маляр:Рабочий, занимающийся покраской стен.
+ткач:Мастер по изготовлению тканей.
+купец:Торговец в старину.
+рыбак:Человек, занимающийся ловлей рыбы.
+моряк:Работник морского флота.
+шахтёр:Рабочий, добывающий полезные ископаемые.
+токарь:Специалист по обработке металла на станке.
+слесарь:Мастер по ремонту механизмов.
+пекарь:Специалист по выпечке хлеба и булок.
+лекарь:Старинное название врача.
+тренер:Наставник, готовящий спортсменов.
+учёный:Исследователь в области науки.
+юрист:Специалист по законам и праву.
+химик:Учёный, изучающий вещества и реакции.
+физик:Учёный, изучающий законы природы.
+медик:Работник сферы здравоохранения.
+мастер:Опытный специалист своего дела.
+фермер:Владелец сельскохозяйственного хозяйства.
+диктор:Ведущий новостей на радио или телевидении.
+банкир:Специалист в области банковского дела.
+кузнец:Мастер по ковке раскалённого металла.
+лесник:Специалист по охране и уходу за лесом.
+пастух:Человек, пасущий стадо животных.
+плотник:Мастер по обработке древесины.
+столяр:Специалист по изготовлению деревянной мебели.
+учитель:Педагог, обучающий школьников.
+инженер:Специалист по проектированию техники.
+капитан:Командир корабля или судна.
+водитель:Человек, управляющий транспортом.
+художник:Творец, создающий картины.
+строитель:Специалист по возведению зданий.
+`
+        },
+        {
+            id: 'adventure',
+            name: 'ПРИКЛЮЧЕНИЯ',
+            icon: '🗺️',
+            words: `
+меч:Древнее холодное оружие воина.
+щит:Защитное снаряжение рыцаря.
+лук:Оружие для метания стрел.
+клад:Спрятанные в земле сокровища.
+миф:Древнее народное сказание о героях.
+путь:Дорога странствий и открытий.
+риск:Действие наудачу ради успеха.
+форт:Крепкое военное укрепление.
+грот:Неглубокая пещера со сводом.
+мыс:Выступающий в море участок суши.
+риф:Подводная скала, опасная для судов.
+герой:Отважный человек, совершающий подвиги.
+тайна:То, что скрыто и ждёт разгадки.
+поиск:Разыскивание сокровищ или истины.
+поход:Длительное путешествие пешком.
+пират:Морской разбойник в поисках добычи.
+карта:Схема местности с тайными метками.
+тропа:Узкая дорожка в диких джунглях.
+парус:Полотнище на мачте корабля.
+якорь:Тяжёлый крюк для стоянки судна.
+замок:Древняя каменная крепость с башнями.
+руина:Развалины старинного сооружения.
+факел:Горящая палка для освещения пещер.
+шторм:Сильная буря на море.
+оазис:Зелёный островок посреди пустыни.
+пещера:Глубокая полость внутри горы.
+остров:Загадочная земля посреди океана.
+компас:Прибор, указывающий на север.
+костёр:Огонь на ночном привале.
+лагерь:Стоянка путешественников.
+рыцарь:Благородный воин в доспехах.
+дракон:Огнедышащий крылатый змей из легенд.
+корабль:Большое парусное судно.
+палатка:Походный домик из ткани.
+легенда:Старинное предание о чудесах.
+загадка:Хитрый вопрос, требующий смекалки.
+сокровище:Драгоценности и золото из клада.
+ловушка:Хитрый механизм в древнем храме.
+`
+        }
+    ];
+
+    // Дополнительный общий словарь (600+ слов) для бонусных слов
+    const EXTRA_BONUS_DICT = `
+автор:Создатель литературного, научного или художественного произведения.
+адрес:Местонахождение жилого дома или получателя почты.
+азарт:Сильное увлечение, задор в игре или деле.
+алмаз:Самый твёрдый и ценный прозрачный драгоценный камень.
+ангел:Сверхъестественное крылатое существо, вестник добра.
+армия:Вооружённые силы государства.
+астра:Осенний садовый цветок с лучистыми лепестками.
+багаж:Вещи, упакованные для перевозки в дороге.
+банка:Стеклянный или жестяной сосуд цилиндрической формы.
+бант:Лента, завязанная в виде красивого узла.
+баня:Помещение для мытья и парения.
+битва:Крупное сражение между войсками.
+благо:Добро, польза, всё, что приносит счастье.
+блеск:Яркий, сверкающий свет.
+бокал:Высокий стеклянный сосуд на ножке.
+болт:Металлический стержень с резьбой.
+боль:Физическое или душевное страдание.
+борт:Боковая стенка судна или самолёта.
+бочка:Большой цилиндрический сосуд для жидкостей.
+брат:Сын тех же родителей.
+брод:Мелкое место в реке для перехода пешком.
+броня:Прочная защитная оболочка из металла.
+букет:Красиво собранная связка цветов.
+буква:Письменный знак алфавита.
+буря:Очень сильный ветер с ненастьем.
+бусы:Украшение из нанизанных шариков.
+ваза:Сосуд изящной формы для цветов.
+вал:Длинная земляная насыпь или огромная волна.
+вата:Пушистая масса из волокон хлопка.
+вдох:Поступление воздуха в лёгкие.
+ведро:Цилиндрический сосуд с ручкой для воды.
+веер:Складное опахало для прохлады.
+век:Период времени в сто лет, столетие.
+веко:Подвижная складка, закрывающая глаз.
+венок:Сплетённое в круг украшение из цветов.
+вера:Твёрдое убеждение в чём-либо.
+весна:Время года между зимой и летом.
+весло:Шест с лопастью для гребли на лодке.
+весть:Новость, известие, сообщение.
+весы:Прибор для определения массы.
+ветвь:Боковой отросток ствола дерева.
+ветка:Небольшой отросток дерева.
+вечер:Время суток перед ночью.
+вещь:Отдельный предмет материального мира.
+вид:Внешний облик или пейзаж.
+виза:Разрешение на въезд в другую страну.
+вина:Ответственность за проступок.
+вино:Напиток из сброженного виноградного сока.
+винт:Деталь со спиральной резьбой.
+вкус:Ощущение от пищи или чувство прекрасного.
+влага:Вода, сырость в воздухе или почве.
+внук:Сын дочери или сына.
+вода:Прозрачная жидкость, основа жизни.
+воз:Повозка на колёсах или санях.
+воин:Человек, сражающийся с оружием.
+вой:Протяжный крик волка или ветра.
+воля:Способность управлять собой или свобода.
+вор:Человек, похищающий чужое.
+воск:Пластичное вещество, вырабатываемое пчёлами.
+враг:Противник, неприятель.
+вред:Ущерб, неблагоприятное воздействие.
+время:Непрерывное течение секунд, минут и часов.
+вход:Место, через которое проникают внутрь.
+выбор:Отбор лучшего варианта.
+вывод:Логическое заключение, итог.
+вызов:Приглашение на состязание.
+выход:Место, через которое покидают помещение.
+вяз:Лиственное дерево с прочной древесиной.
+гам:Беспорядочный шум, громкие голоса.
+герб:Официальный отличительный знак государства.
+гиря:Металлический груз определённой массы.
+глава:Руководитель или раздел книги.
+глаз:Орган зрения человека и животных.
+гнев:Сильное чувство возмущения.
+гном:Сказочный карлик, хранитель сокровищ.
+год:Время оборота Земли вокруг Солнца.
+горб:Выпуклость на спине у верблюда.
+горе:Глубокая печаль, несчастье.
+горн:Духовой сигнал или кузнечная печь.
+гость:Человек, пришедший навестить.
+град:Ледяные осадки или старинный город.
+грань:Плоская поверхность многогранника.
+граф:Дворянский титул.
+гриб:Лесной организм со шляпкой и ножкой.
+грим:Краски для изменения внешности актёра.
+груз:Тяжесть, товары для перевозки.
+грунт:Почва или основа под краску.
+губа:Подвижная складка вокруг рта.
+гул:Глухой, протяжный сильный шум.
+дама:Женщина из высшего общества или карта.
+дар:Подарок или природный талант.
+дата:Точное календарное число, месяц и год.
+дача:Загородный дом для отдыха.
+дева:Молодая девушка в поэзии.
+дед:Отец отца или матери.
+дело:Занятие, работа или поступок.
+день:Светлая часть суток.
+диск:Плоский круглый предмет.
+дитя:Маленький ребёнок.
+дно:Нижняя поверхность водоёма или сосуда.
+добро:Всё положительное, хорошее и светлое.
+доза:Точно отмеренное количество вещества.
+док:Сооружение для ремонта кораблей.
+долг:Обязанность или взятые взаймы деньги.
+доля:Часть чего-либо или судьба.
+доска:Плоский распиленный кусок дерева.
+дочь:Лицо женского пола по отношению к родителям.
+драма:Серьёзное произведение или событие.
+друг:Близкий человек, связанный дружбой.
+дуга:Часть окружности.
+дума:Размышление, мысль.
+дух:Нематериальное начало, смелость.
+душа:Внутренний духовный мир человека.
+дым:Летучие продукты горения.
+дыра:Сквозное отверстие.
+дюна:Песчаный холм на берегу моря.
+дядя:Брат отца или матери.
+еда:Пища для питания.
+ель:Вечнозелёное хвойное дерево.
+жаба:Земноводное с бугристой кожей.
+жало:Острый орган защиты у пчёл.
+жанр:Вид произведений искусства.
+жар:Сильный зной или горячие угли.
+жезл:Знак власти или палка регулировщика.
+жена:Замужняя женщина.
+жест:Движение рукой, выражающее мысль.
+жизнь:Существование всего живого.
+жила:Кровеносный сосуд или слой руды.
+жир:Маслянистое вещество в тканях.
+жнец:Человек, убирающий хлеб с поля.
+жрец:Служитель божества в древности.
+забор:Ограда вокруг участка.
+запас:То, что прибережено на будущее.
+запах:Свойство, воспринимаемое обонянием.
+зверь:Дикое четвероногое животное.
+зима:Самое холодное время года.
+зло:Противоположность добру.
+змей:Сказочный дракон или игрушка на нитке.
+знак:Условное обозначение, символ.
+зной:Сильная летняя жара.
+зов:Призыв, приглашение подойти.
+зола:Серая пыль после сгорания.
+зона:Определённая территория или область.
+зонт:Приспособление от дождя.
+зуб:Костное образование во рту.
+игла:Тонкий острый стержень для шитья.
+идол:Статуя языческого божества.
+изба:Русский деревянный крестьянский дом.
+имя:Личное название человека.
+ирис:Цветок или тягучая конфета.
+иск:Обращение в суд.
+искра:Мельчайшая раскалённая частица огня.
+исток:Начало реки или первопричина.
+итог:Конечный результат, сумма.
+июль:Седьмой месяц года.
+июнь:Шестой месяц года.
+кадр:Отдельный снимок на плёнке.
+казна:Государственные финансовые средства.
+канат:Очень толстая прочная верёвка.
+капля:Маленькая частица жидкости.
+кара:Суровое наказание.
+каска:Защитный головной убор.
+касса:Место приёма и выдачи денег.
+кедр:Могучее хвойное дерево с орешками.
+кепка:Головной убор с козырьком.
+кисть:Инструмент для рисования или часть руки.
+клан:Род, сплочённая группа.
+класс:Учебная группа или уровень мастерства.
+клён:Лиственное дерево с резными листьями.
+клин:Заострённый брусок для раскалывания.
+клич:Громкий боевой призыв.
+клуб:Организация по интересам.
+клык:Длинный острый зуб хищника.
+клюв:Роговой вырост у птиц.
+князь:Правитель в Древней Руси.
+ковш:Сосуд с длинной ручкой.
+кожа:Наружный защитный покров тела.
+кол:Заострённая толстая палка.
+колос:Соцветие злаков с зёрнами.
+ком:Бесформенный кусок чего-либо мягкого.
+копьё:Древнее колющее оружие.
+кора:Наружный слой ствола дерева.
+корма:Задняя часть корпуса корабля.
+короб:Плетёный или деревянный ящик.
+коса:Сплетённые волосы или орудие для травы.
+кость:Твёрдая часть скелета.
+котёл:Большой сосуд для варки на огне.
+край:Граница или обширная область.
+кран:Устройство для воды или подъёма грузов.
+крест:Фигура из двух пересекающихся линий.
+крик:Очень громкий звук голоса.
+кров:Крыша над головой, приют.
+кровь:Красная жидкость в сосудах.
+крона:Верхняя часть дерева с листвой.
+круг:Геометрическая фигура.
+крыло:Орган полёта у птиц и самолёта.
+крюк:Изогнутый металлический стержень.
+куб:Правильный шестигранник.
+кукла:Игрушка в виде фигурки человека.
+кулак:Сжатая кисть руки.
+кумир:Человек, вызывающий восхищение.
+купол:Полусферическая крыша храма.
+курс:Направление движения или обучение.
+куст:Древесное растение, ветвящееся от земли.
+лава:Раскалённая порода из вулкана.
+лавка:Скамья или небольшой магазин.
+лавр:Южное дерево, символ победы.
+лай:Отрывистый крик собаки.
+лак:Прозрачный раствор для блеска.
+лапа:Ступня у зверей и птиц.
+ларь:Большой деревянный ящик.
+ласка:Проявление нежности или зверёк.
+ласт:Конечность морских животных.
+леди:Вежливое обращение к женщине.
+лён:Растение для прочной ткани.
+лень:Отсутствие желания трудиться.
+лента:Узкая длинная полоса ткани.
+лето:Самое тёплое время года.
+лещ:Широкая пресноводная рыба.
+лига:Союз спортивных команд.
+липа:Дерево с душистыми цветками.
+лист:Орган растения или кусок бумаги.
+литр:Единица измерения объёма.
+лифт:Подъёмник по этажам.
+лицо:Передняя часть головы.
+лоб:Верхняя часть лица.
+ложа:Отдельное место в театре.
+ложе:Постель или русло реки.
+лоза:Гибкий стебель винограда.
+ложь:Намеренная неправда.
+лом:Тяжёлый железный стержень.
+лорд:Высший дворянский титул.
+лужа:Скопление дождевой воды.
+маг:Волшебник, чародей.
+май:Пятый месяц года.
+мак:Растение с красными цветками.
+мама:Ласковое название матери.
+марка:Почтовый знак оплаты.
+март:Третий месяц года.
+марш:Ритмичная музыка для ходьбы.
+маска:Накладка на лицо.
+масса:Количество вещества в теле.
+мать:Женщина по отношению к детям.
+мгла:Непрозрачный туман, темнота.
+медь:Ковкий красноватый металл.
+межа:Граница между участками.
+мел:Мягкий белый известняк для письма.
+мель:Мелководный участок в реке.
+место:Пространство, занимаемое предметом.
+месть:Причинение зла в ответ на обиду.
+метр:Основная единица длины.
+мех:Пушистый покров животных.
+мечта:Заветное желание в воображении.
+миг:Очень короткое мгновение.
+мина:Взрывной снаряд или выражение лица.
+мода:Временное господство стиля.
+мол:Каменная стена в порту.
+молва:Слухи, народные разговоры.
+молот:Тяжёлый ударный инструмент кузнеца.
+моль:Мелкая бабочка.
+монах:Член религиозной общины.
+мороз:Сильный зимний холод.
+мотор:Двигатель для движения.
+мощь:Огромная сила, могущество.
+муж:Женатый мужчина.
+муза:Богиня-покровительница искусств.
+мул:Выносливое животное, гибрид осла и лошади.
+мусор:Ненужные отходы.
+муха:Небольшое двукрылое насекомое.
+мята:Душистое освежающее растение.
+набор:Комплект однородных предметов.
+навес:Крыша на столбах.
+навык:Умение, доведённое до автоматизма.
+налёт:Внезапное нападение или тонкий слой.
+намёк:Слова со скрытым смыслом.
+народ:Население страны, нация.
+наряд:Красивая праздничная одежда.
+насос:Устройство для перекачивания воды.
+недра:Глубины земли с ископаемыми.
+нефть:Горючая маслянистая жидкость.
+нива:Засеянное хлебное поле.
+низ:Нижняя часть чего-либо.
+нить:Тонкая скрученная пряжа.
+нога:Нижняя конечность человека.
+ноль:Число, обозначающее отсутствие величины.
+номер:Порядковое число или комната.
+нора:Углубление в земле для зверя.
+норма:Установленное правило или стандарт.
+нос:Орган обоняния на лице.
+ночь:Тёмное время суток.
+ноша:Тяжёлый переносимый груз.
+нрав:Характер человека.
+нужда:Острая потребность в чём-либо.
+няня:Женщина, ухаживающая за детьми.
+обед:Основной приём пищи днём.
+обет:Торжественное обещание.
+обида:Огорчение от несправедливости.
+облик:Внешний вид человека.
+обман:Намеренное введение в заблуждение.
+образ:Художественное представление.
+обрыв:Крутой отвесный склон.
+овёс:Хлебный злак для овсянки.
+огонь:Раскалённое пламя при горении.
+ода:Торжественное хвалебное стихотворение.
+око:Старинное название глаза.
+окоп:Ров для укрытия воинов.
+олива:Южное дерево, символ мира.
+олово:Мягкий блестящий белый металл.
+омут:Глубокая яма на дне реки.
+опал:Камень с радужным переливом.
+опора:Предмет, на который опираются.
+орган:Часть тела или клавишный инструмент.
+орден:Почётный знак отличия.
+орех:Плод с твёрдой скорлупой.
+осада:Окружение крепости войсками.
+осёл:Выносливое животное с длинными ушами.
+осень:Время года, пора листопада.
+осина:Дерево с дрожащими листьями.
+особа:Важный человек, личность.
+отара:Большое стадо овец.
+ответ:Слова на заданный вопрос.
+отец:Мужчина по отношению к детям.
+отлив:Понижение уровня воды в море.
+отряд:Группа людей для общей задачи.
+отчёт:Сообщение о проделанной работе.
+офис:Помещение для работы сотрудников.
+охота:Выслеживание диких зверей.
+очерк:Небольшой рассказ о реальных событиях.
+очки:Прибор из двух линз для зрения.
+пазл:Головоломка из кусочков картинки.
+пакет:Мешочек для вещей.
+пакт:Важный международный договор.
+палец:Конечная часть кисти руки.
+палка:Отрезок тонкого ствола дерева.
+папа:Ласковое название отца.
+папка:Плотная обложка для бумаг.
+пара:Два однородных предмета.
+парад:Торжественное шествие.
+парта:Школьный стол.
+паста:Густая масса или макароны.
+пафос:Торжественный подъём чувств.
+пашня:Вспаханное поле.
+пена:Пузырчатая масса на жидкости.
+пенал:Футляр для ручек и карандашей.
+пень:Остаток ствола срубленного дерева.
+пепел:Серая пыль после сгорания.
+перо:Образование на теле птицы.
+перст:Старинное название пальца.
+петля:Сложенная кольцом верёвка.
+петух:Самец курицы с ярким гребнем.
+пиво:Пенный напиток из солода и хмеля.
+пик:Острая вершина высокой горы.
+пика:Длинное колющее оружие или масть.
+пила:Зубчатый инструмент для распиливания.
+пион:Пышный душистый садовый цветок.
+пир:Большой торжественный званый обед.
+питон:Очень крупная неядовитая змея.
+пища:Всё, что едят для жизни.
+пламя:Яркий язык огня.
+пласт:Ровный плотный слой породы.
+плач:Выражение горя слезами.
+плащ:Лёгкое длинное пальто от дождя.
+племя:Древнее объединение людей одного рода.
+плен:Неволя, захват противником.
+плечо:Часть тела от шеи до руки.
+плод:Сочная часть растения с семенами.
+плот:Связанные брёвна для сплава.
+плуг:Орудие для вспашки земли.
+плюс:Знак сложения или достоинство.
+побег:Тайное бегство или росток растения.
+повод:Причина или ремень уздечки.
+пожар:Неконтролируемое горение.
+поза:Определённое положение тела.
+покой:Состояние тишины и отдыха.
+поле:Обширное безлесное пространство.
+полк:Крупная воинская часть.
+пони:Невысокая добродушная лошадь.
+порох:Взрывчатая смесь для фейерверков.
+порыв:Внезапное усиление ветра или чувств.
+посол:Высший дипломатический представитель.
+пост:Место охраны или воздержание.
+поток:Стремительно текущая масса воды.
+почка:Зачаток листа или внутренний орган.
+поэма:Крупное стихотворное произведение.
+право:Установленная законом возможность.
+прах:Пыль, пепел.
+пресс:Машина для сильного сжатия.
+проба:Испытание качества.
+проза:Нестихотворная литературная речь.
+просо:Злак, из которого делают пшено.
+пруд:Небольшой стоячий водоём.
+прут:Тонкая гибкая ветка.
+пряжа:Нити из волокон шерсти.
+птица:Пернатое животное.
+пудра:Мелкий косметический порошок.
+пуля:Металлический снаряд.
+пункт:Определённое место или точка.
+пух:Очень мягкие перья птиц.
+пушка:Тяжёлое артиллерийское орудие.
+пыль:Мельчайшие сухие частицы в воздухе.
+пьеса:Произведение для театра.
+пятка:Задняя часть ступни.
+пятно:Участок другого цвета.
+радио:Беспроводная передача звука.
+рай:Место вечного блаженства.
+район:Определённая часть города.
+рама:Обрамление для окна или картины.
+рана:Повреждение тканей тела.
+ранг:Звание, чин или степень.
+раса:Группа людей с общими чертами.
+ребро:Изогнутая кость грудной клетки.
+рёв:Очень громкий крик зверя.
+режим:Установленный распорядок дня.
+рельс:Стальной брус для поезда.
+речь:Способность говорить.
+рифма:Созвучие окончаний стихов.
+ров:Глубокая канава вокруг крепости.
+рог:Твёрдый вырост на голове животного.
+род:Ряд поколений одного предка.
+роза:Красивый цветок с шипами.
+рой:Большая семья пчёл в полёте.
+роль:Образ, воплощаемый актёром.
+роман:Крупное литературное произведение.
+ромб:Четырёхугольник с равными сторонами.
+рост:Увеличение размеров или высота.
+рот:Отверстие для пищи и речи.
+роща:Небольшой светлый лиственный лес.
+рубеж:Граница, важный этап.
+рубин:Драгоценный красный камень.
+рубль:Денежная единица России.
+руда:Порода с полезными металлами.
+рука:Верхняя конечность человека.
+руль:Устройство для управления.
+руна:Древний северный письменный знак.
+русло:Углубление, по которому течёт река.
+ряд:Линия ровно расположенных предметов.
+ряса:Длинная одежда священника.
+сабля:Изогнутое холодное оружие.
+сажа:Чёрный налёт от сгорания.
+салон:Зал для приёмов или часть машины.
+салют:Торжественный фейерверк.
+сани:Зимняя повозка на полозьях.
+сапог:Высокая обувь с голенищем.
+сарай:Хозяйственная постройка.
+сбор:Собирание чего-либо.
+свист:Высокий пронзительный звук.
+свод:Дугообразное перекрытие потолка.
+связь:Общение или соединение.
+сеанс:Единовременный показ фильма.
+север:Сторона света, противоположная югу.
+сезон:Определённое время года.
+сейф:Несгораемый шкаф для ценностей.
+село:Крупное крестьянское поселение.
+семья:Близкие родственники вместе.
+семя:Зачаток нового растения.
+сено:Скошенная и высушенная трава.
+сера:Жёлтый химический элемент.
+серп:Изогнутое орудие для сжатия злаков.
+сеть:Переплетённые нити или компьютеры.
+сироп:Густой сладкий ягодный раствор.
+сказ:Народное повествование.
+скамья:Длинное сиденье на ножках.
+скат:Наклонная поверхность или морская рыба.
+склад:Помещение для хранения запасов.
+склон:Наклонная поверхность горы.
+слава:Почётная известность.
+след:Отпечаток ноги на земле.
+слеза:Капля солёной жидкости из глаз.
+слово:Единица языка для выражения мысли.
+слог:Звук, произносимый одним толчком.
+слой:Однородная масса ровным пластом.
+слуга:Человек, выполняющий работу у хозяина.
+слух:Способность воспринимать звуки.
+смена:Замена одного другим.
+смерч:Мощный атмосферный вихрь.
+смех:Весёлые звуки радости.
+смола:Вязкое душистое вещество хвойных деревьев.
+смысл:Внутреннее содержание слова.
+сноп:Большая связка срезанных колосьев.
+совет:Полезное наставление.
+сон:Естественный отдых организма.
+сопка:Небольшая гора с округлой вершиной.
+сор:Мелкий мусор.
+сорт:Разновидность растений или товара.
+сосед:Человек, живущий рядом.
+сосуд:Вместилище для жидкостей.
+соты:Шестигранные восковые ячейки пчёл.
+союз:Тесное объединение, договор.
+спесь:Чрезмерная гордость.
+спина:Задняя часть туловища.
+спица:Тонкий стержень в колесе.
+спор:Словесное состязание мнений.
+спрос:Потребность покупателей в товарах.
+спуск:Движение вниз по склону.
+среда:Третий день недели или окружение.
+срок:Промежуток времени для дела.
+стадо:Группа пасущихся животных.
+стаж:Продолжительность работы.
+сталь:Прочный сплав железа.
+стан:Фигура человека или лагерь.
+стая:Группа птиц или животных.
+ствол:Главная вертикальная часть дерева.
+стиль:Характерные черты в искусстве.
+стих:Ритмически организованная строка.
+стог:Большая куча сложенного сена.
+столб:Высокая вертикальная опора.
+стопа:Нижняя часть ноги.
+страх:Сильная тревога, боязнь.
+стриж:Стремительно летающая птица.
+строй:Ровное расположение в ряд.
+струя:Тонкий быстрый поток воды.
+стужа:Очень сильный зимний мороз.
+стук:Короткий отрывистый звук удара.
+стыд:Сильное смущение от вины.
+суд:Орган, вершащий правосудие.
+судно:Плавучее сооружение.
+сук:Крупный боковой отросток дерева.
+сумка:Изделие для переноски вещей.
+сурок:Степной грызун.
+сутки:Промежуток в двадцать четыре часа.
+суть:Самое главное, основное.
+суша:Земля, не покрытая водой.
+сфера:Шар или область деятельности.
+схема:Упрощённый чертёж.
+сыч:Небольшая хищная птица.
+сын:Лицо мужского пола для родителей.
+табак:Растение с крупными листьями.
+табор:Кочевой лагерь.
+табун:Большое стадо лошадей.
+танец:Искусство ритмичных движений.
+танк:Бронированная боевая машина.
+тариф:Система ставок оплаты.
+текст:Связная последовательность слов.
+тело:Физический организм или предмет.
+тема:Предмет разговора или исследования.
+тень:Тёмное отражение от предмета.
+терем:Нарядный деревянный дом в старину.
+тесто:Масса из муки и воды для выпечки.
+тётя:Сестра отца или матери.
+тина:Зелёные водоросли в стоячей воде.
+тип:Образец, разновидность.
+тир:Помещение для учебной стрельбы.
+титан:Сверхпрочный металл или великан.
+ткань:Материал из переплетённых нитей.
+товар:Продукт для продажи.
+толк:Смысл, польза.
+толпа:Большое скопление людей.
+том:Отдельная книга из собрания.
+тонна:Тысяча килограммов.
+топаз:Прозрачный драгоценный камень.
+топор:Инструмент для рубки дерева.
+топь:Очень вязкое место на болоте.
+торг:Купля-продажа, обсуждение цены.
+торф:Горючее ископаемое болот.
+тоска:Глубокое чувство грусти.
+тост:Краткая речь с пожеланием за столом.
+точка:Знак препинания.
+тракт:Большая проезжая дорога в старину.
+трап:Судовая или самолётная лестница.
+треск:Резкий сухой звук ломания.
+трон:Богато украшенное кресло монарха.
+трос:Прочный стальной канат.
+трость:Тонкая палка для опоры.
+труд:Целесообразная деятельность человека.
+трус:Человек, поддающийся страху.
+трюк:Ловкий, эффектный приём.
+трюм:Нижнее помещение корабля.
+туз:Старшая игральная карта.
+тулуп:Длинная тёплая шуба.
+тумба:Невысокий шкафчик или столбик.
+тушь:Чёрная краска для черчения.
+тыл:Территория позади фронта.
+тяга:Стремление к чему-либо.
+убор:Нарядная одежда или предмет на голову.
+угар:Ядовитый газ от горения.
+угол:Часть плоскости между двумя лучами.
+уголь:Твёрдое чёрное горючее ископаемое.
+угорь:Длинная змеевидная рыба.
+удача:Счастливое стечение обстоятельств.
+удел:Судьба, участь.
+ужас:Чувство крайнего страха.
+ужин:Вечерний приём пищи.
+узда:Часть конской сбруи.
+узел:Переплетение верёвки или дорог.
+узор:Красивый рисунок из линий.
+указ:Официальное постановление.
+укол:Прокол кожи иглой для лекарства.
+укор:Выражение неодобрения.
+уксус:Кислая жидкость для кулинарии.
+улей:Домик для медоносных пчёл.
+улов:Количество пойманной рыбы.
+упор:Твёрдая опора или настойчивость.
+урна:Сосуд для голосования или мусора.
+урок:Учебное занятие в школе.
+урон:Потеря, ущерб.
+успех:Достижение желаемой цели.
+устав:Свод правил деятельности.
+устье:Место впадения реки в море.
+утёс:Высокая отвесная скала.
+утро:Начало дня после восхода.
+ухо:Орган слуха.
+уход:Забота о ком-либо.
+учёба:Процесс получения знаний.
+учёт:Точный подсчёт данных.
+фазан:Красивая птица с ярким оперением.
+фара:Мощный фонарь автомобиля.
+фата:Прозрачное покрывало невесты.
+фея:Добрая крылатая волшебница.
+фильм:Кинопроизведение.
+финик:Сладкий плод пальмы.
+фирма:Коммерческая организация.
+флаг:Официальный символ страны.
+фланг:Оконечность строя войск.
+флот:Совокупность всех судов страны.
+фокус:Иллюзионный трюк или точка лучей.
+фон:Основной цвет или обстановка.
+фонд:Денежный запас.
+форма:Внешний вид предмета.
+форум:Площадка для обсуждения идей.
+фото:Изображение с фотоаппарата.
+фраза:Законченное высказывание.
+фрак:Торжественный мужской костюм.
+фронт:Передовая линия действий.
+фрукт:Сочный съедобный плод.
+халат:Свободная домашняя одежда.
+хам:Грубый невоспитанный человек.
+хан:Титул правителя в старину.
+хаос:Полный беспорядок.
+хата:Небольшой крестьянский дом.
+хвала:Искреннее одобрение.
+хвост:Подвижный придаток сзади у животных.
+хвоя:Игловидные листья сосны и ели.
+хлев:Помещение для скота.
+хмель:Вьющееся растение.
+хобби:Любимое увлечение.
+хобот:Длинный подвижный нос слона.
+ход:Движение вперёд или действие в игре.
+холм:Небольшая возвышенность.
+холод:Низкая температура воздуха.
+холст:Плотная ткань для картин.
+хорь:Ловкий хищный зверёк.
+хром:Твёрдый блестящий металл.
+хруст:Отрывистый сухой звук.
+хутор:Обособленное крестьянское поселение.
+царь:Титул верховного правителя.
+цвет:Зрительное ощущение оттенка.
+цель:Желаемый результат или мишень.
+цена:Стоимость товара в деньгах.
+центр:Середина, главная часть.
+цепь:Ряд соединённых металлических колец.
+цех:Производственное подразделение завода.
+чан:Большая деревянная или металлическая ёмкость.
+чары:Волшебная сила, обаяние.
+час:Шестьдесят минут.
+часть:Доля, элемент целого.
+чаща:Густой непроходимый лес.
+чаша:Глубокий округлый сосуд.
+чек:Документ об оплате покупки.
+челн:Небольшая выдолбленная лодка.
+череп:Костный каркас головы.
+черта:Линия, граница или особенность.
+честь:Благородство, моральные качества.
+чехол:Защитная оболочка.
+чин:Служебное звание.
+чудо:Удивительное, необыкновенное явление.
+чулок:Вязаное изделие на ногу.
+чутьё:Острое обоняние или интуиция.
+шалаш:Лёгкое укрытие из веток.
+шаль:Большой тёплый платок.
+шаман:Целитель и посредник с духами.
+шанс:Благоприятная возможность.
+шапка:Тёплый мягкий головной убор.
+шарж:Юмористический портрет.
+шарм:Неотразимое очарование.
+шарф:Длинная полоса ткани на шею.
+шатёр:Большая высокая палатка.
+шахта:Подземное сооружение для добычи.
+шашка:Фишка для игры или оружие.
+шёлк:Тонкая блестящая драгоценная ткань.
+шёпот:Очень тихая речь.
+шест:Длинная ровная палка.
+шея:Часть тела между головой и туловищем.
+шик:Изысканная роскошь, блеск.
+шило:Острый инструмент для прокалывания.
+шина:Резиновый обод на колесе.
+шип:Острый колючий вырост.
+ширма:Складная перегородка.
+шифр:Система секретных знаков.
+шишка:Плод хвойных деревьев.
+шкура:Снятая кожа животного с мехом.
+шланг:Гибкая резиновая трубка.
+шлюз:Сооружение для пропуска судов.
+шляпа:Головной убор с полями.
+шнур:Тонкая плетёная верёвка.
+шов:Место соединения ткани ниткой.
+шок:Сильное потрясение.
+шорох:Тихий звук трения листьев.
+шоу:Яркое зрелищное представление.
+шпага:Колющее оружие с тонким клинком.
+шпала:Брус под рельсами.
+шпион:Тайный агент.
+шприц:Медицинский инструмент для уколов.
+шрам:След от зажившей раны.
+шрифт:Графический рисунок букв.
+штаб:Главный орган управления войсками.
+штат:Постоянный состав работников.
+штраф:Денежное взыскание.
+штрих:Короткая тонкая линия.
+штурм:Решительная атака.
+шуба:Тёплая меховая верхняя одежда.
+шум:Смешение громких звуков.
+шут:Придворный весельчак в старину.
+шутка:Слова ради смеха и веселья.
+щека:Боковая часть лица.
+щель:Узкое длинное отверстие.
+щенок:Детёныш собаки или волка.
+щепка:Тонкий кусочек дерева.
+щётка:Инструмент со щетиной.
+экран:Поверхность для изображения.
+эльф:Сказочное лесное существо.
+эмаль:Прочное покрытие на металле.
+эпоха:Важный период в истории.
+эскиз:Предварительный набросок картины.
+этаж:Ярус помещений в здании.
+этап:Важный отрезок пути.
+этика:Учение о нравственности.
+этюд:Небольшое произведение с натуры.
+эхо:Отражение звука от скал или стен.
+юбка:Женская одежда на нижнюю часть тела.
+юг:Сторона света, где солнце выше всего.
+юла:Вращающаяся детская игрушка.
+юмор:Умение подмечать смешное.
+юнга:Подросток на корабле.
+юноша:Молодой человек.
+юрта:Круглое жилище кочевников.
+явка:Прибытие в назначенное место.
+ягода:Небольшой сочный плод.
+ядро:Центральная часть клетки или планеты.
+язык:Орган речи или система общения.
+язь:Крупная пресноводная рыба.
+яма:Глубокое углубление в земле.
+ярус:Один из рядов друг над другом.
+ясень:Стройное лиственное дерево.
+ясли:Учреждение для малышей.
+ящик:Прямоугольный контейнер для вещей.
+`;
+
+    // ============================================================================
+    // 3. СЛОВАРЬ И ВИКИСЛОВАРЬ
+    // ============================================================================
+    const allDict = new Map();
+    const themeWordsMap = new Map();
+    const wikiCache = new Map();
+
+    function normalizeWord(w) {
+        return w.trim().toLowerCase().replace(/ё/g, 'е');
+    }
+
+    function parseWordBlock(raw, targetArray = null) {
+        const lines = raw.trim().split('\n');
+        for (const line of lines) {
+            const idx = line.indexOf(':');
+            if (idx === -1) continue;
+            const display = line.slice(0, idx).trim();
+            const def = line.slice(idx + 1).trim();
+            const norm = normalizeWord(display);
+            if (norm.length < 3) continue;
+
+            if (!allDict.has(norm)) {
+                allDict.set(norm, { display, def });
+            }
+            if (targetArray && !targetArray.some(w => w.norm === norm)) {
+                targetArray.push({ norm, display, def });
+            }
+        }
+    }
+
+    function initDictionaries() {
+        for (const t of THEMES) {
+            const arr = [];
+            parseWordBlock(t.words, arr);
+            themeWordsMap.set(t.id, arr);
+        }
+        parseWordBlock(EXTRA_BONUS_DICT);
+
+        try {
+            const saved = JSON.parse(localStorage.getItem('slovograd_fw_wiki') || '{}');
+            for (const [k, v] of Object.entries(saved)) {
+                wikiCache.set(k, v);
+            }
+        } catch (e) {}
+    }
+
+    async function checkWordOnWiktionary(word) {
+        if (wikiCache.has(word)) return wikiCache.get(word);
+
+        try {
+            const url = `https://ru.wiktionary.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=${encodeURIComponent(word)}&format=json&origin=*`;
+            const controller = new AbortController();
+            const tid = setTimeout(() => controller.abort(), 3200);
+            const resp = await fetch(url, { signal: controller.signal });
+            clearTimeout(tid);
+
+            if (!resp.ok) return { valid: false };
+            const data = await resp.json();
+            const pages = data?.query?.pages;
+            if (!pages) return { valid: false };
+
+            const pageId = Object.keys(pages)[0];
+            if (pageId === '-1') {
+                const res = { valid: false };
+                wikiCache.set(word, res);
+                return res;
+            }
+
+            const extract = pages[pageId].extract || '';
+            if (!extract.includes('= Русский =') && !extract.includes('== Русский ==')) {
+                const res = { valid: false };
+                wikiCache.set(word, res);
+                return res;
+            }
+
+            let def = 'Существующее русское слово (подтверждено Русским Викисловарём).';
+            const match = extract.match(/====\s*Значение\s*====\s*\n([\s\S]*?)(?:\n===|\n====|$)/);
+            if (match && match[1]) {
+                const lines = match[1]
+                    .split('\n')
+                    .map(l => l.replace(/◆.*$/, '').trim())
+                    .filter(l => l.length > 4);
+                if (lines.length > 0) {
+                    def = lines.slice(0, 2).join(' • ');
+                    if (def.length > 260) def = def.slice(0, 257) + '...';
+                }
+            }
+
+            const res = { valid: true, display: pages[pageId].title || word, def };
+            wikiCache.set(word, res);
+            try {
+                localStorage.setItem('slovograd_fw_wiki', JSON.stringify(Object.fromEntries(wikiCache.entries())));
+            } catch (e) {}
+            return res;
+        } catch (e) {
+            return { valid: false, offline: true };
+        }
+    }
+
+    // ============================================================================
+    // 4. ПАЛИТРА ЦВЕТОВ ДЛЯ НАЙДЕННЫХ СЛОВ НА ПОЛЕ
+    // ============================================================================
+    const WORD_COLORS = [
+        { bg: '#6ee7b7', text: '#064e3b' },
+        { bg: '#93c5fd', text: '#1e3a8a' },
+        { bg: '#f9a8d4', text: '#831843' },
+        { bg: '#fcd34d', text: '#78350f' },
+        { bg: '#c4b5fd', text: '#4c1d95' },
+        { bg: '#fdba74', text: '#7c2d12' },
+        { bg: '#5eead4', text: '#134e4a' },
+        { bg: '#fca5a5', text: '#7f1d1d' },
+        { bg: '#bef264', text: '#365314' },
+        { bg: '#f0abfc', text: '#701a75' }
+    ];
+
+    // ============================================================================
+    // 5. СОСТОЯНИЕ ИГРЫ, ПРОКАЧКА И УМНАЯ МИГРАЦИЯ СОХРАНЕНИЙ
+    // ============================================================================
+    const SAVE_KEY = 'slovograd_fw_state_v1';
+    const CUSTOM_BG_KEY = 'slovograd_fw_custom_bg';
+
+    const RANKS = [
+        { lvl: 1, title: 'Ученик' },
+        { lvl: 3, title: 'Книгочей' },
+        { lvl: 5, title: 'Знаток' },
+        { lvl: 8, title: 'Эрудит' },
+        { lvl: 12, title: 'Лексикограф' },
+        { lvl: 16, title: 'Хранитель Слов' },
+        { lvl: 22, title: 'Архимаг Слов' }
+    ];
+
+    const UPGRADES = [
+        { id: 'xpBoost', name: 'Книга мудрости', icon: '📚', desc: '+20% опыта (XP) за каждое найденное слово', max: 5, base: 30, mult: 1.6 },
+        { id: 'hintDiscount', name: 'Интуиция', icon: '💡', desc: 'Скидка 10% на подсказки (до 30%)', max: 3, base: 45, mult: 1.75 }
+    ];
+
+    const DEFAULT_STATE = {
+        gameLevel: 1,
+        maxLevel: 1,
+        playerLevel: 1,
+        xp: 0,
+        coins: 40,
+        totalWordsFound: 0,
+        lastThemeId: null,
+        recentWords: [],
+        unlockedBgs: ['classic'],
+        activeBg: 'classic',
+        levelsSinceBgDrop: 0,
+        preferredGridSize: 'auto', // 'auto' | 4 | 5 | 6
+        upgrades: {
+            xpBoost: 0,
+            hintDiscount: 0
+        }
+    };
+
+    let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    let customBgDataUrl = null;
+
+    // Current Level State
+    let currentTheme = THEMES[0];
+    let gridSize = 4;
+    let boardCells = [];
+    let targetWords = [];
+    let bonusWords = [];
+    let selectedPath = [];
+    let isDragging = false;
+    let activePointerId = null;
+    let pointerStartIdx = -1;
+    let draggedAcross = false;
+    let isCheckingWiki = false;
+    let activeRiddleText = null;
+    let droppedBgId = null;
+
+    function saveState() {
+        try {
+            localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        } catch (e) {}
+    }
+
+    /**
+     * Умная загрузка с обратной совместимостью при обновлении APK:
+     * ищет текущий ключ и любые старые ключи, содержащие "slovograd".
+     */
+    function loadState() {
+        let bestData = null;
+
+        // 1. Сначала проверяем основной ключ
+        try {
+            const primary = localStorage.getItem(SAVE_KEY);
+            if (primary) {
+                const parsed = JSON.parse(primary);
+                if (parsed && typeof parsed === 'object') bestData = parsed;
+            }
+        } catch (e) {}
+
+        // 2. Если основного ключа нет или хочется подхватить более высокий прогресс из старых ключей APK
+        try {
+            const candidateKeys = [
+                'slovograd_save', 'slovograd_state', 'slovograd_v2',
+                'slovograd_filword', 'slovograd_data'
+            ];
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k && k.toLowerCase().includes('slovograd') && k !== SAVE_KEY && k !== 'slovograd_fw_wiki' && k !== CUSTOM_BG_KEY) {
+                    if (!candidateKeys.includes(k)) candidateKeys.push(k);
+                }
+            }
+
+            for (const k of candidateKeys) {
+                const raw = localStorage.getItem(k);
+                if (!raw) continue;
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (!parsed || typeof parsed !== 'object') continue;
+                    const lvl = parsed.gameLevel || parsed.level || 0;
+                    const bestLvl = bestData ? (bestData.gameLevel || bestData.level || 0) : 0;
+                    if (!bestData || lvl > bestLvl) {
+                        bestData = parsed;
+                    }
+                } catch (e) {}
+            }
+        } catch (e) {}
+
+        if (bestData) {
+            const gl = Number(bestData.gameLevel || bestData.level || 1);
+            const ml = Math.max(gl, Number(bestData.maxLevel || gl));
+            const unlocked = Array.isArray(bestData.unlockedBgs) && bestData.unlockedBgs.length > 0
+                ? Array.from(new Set(['classic', ...bestData.unlockedBgs]))
+                : ['classic'];
+
+            state = {
+                ...DEFAULT_STATE,
+                gameLevel: gl,
+                maxLevel: ml,
+                playerLevel: Number(bestData.playerLevel || bestData.rankLevel || 1),
+                xp: Number(bestData.xp || 0),
+                coins: Number(bestData.coins ?? 40),
+                totalWordsFound: Number(bestData.totalWordsFound || bestData.foundTotal || 0),
+                lastThemeId: bestData.lastThemeId || null,
+                recentWords: Array.isArray(bestData.recentWords) ? bestData.recentWords.slice(-70) : [],
+                unlockedBgs: unlocked,
+                activeBg: bestData.activeBg || 'classic',
+                levelsSinceBgDrop: Number(bestData.levelsSinceBgDrop || 0),
+                preferredGridSize: bestData.preferredGridSize || 'auto',
+                upgrades: {
+                    xpBoost: Math.min(5, Number(bestData.upgrades?.xpBoost || 0)),
+                    hintDiscount: Math.min(3, Number(bestData.upgrades?.hintDiscount || 0))
+                }
+            };
+        }
+
+        // Load custom photo background if exists
+        try {
+            customBgDataUrl = localStorage.getItem(CUSTOM_BG_KEY) || null;
+        } catch (e) {}
+
+        saveState();
+        applyBackground();
+    }
+
+    function applyBackground() {
+        if (state.activeBg === 'custom' && customBgDataUrl) {
+            document.body.style.background = `url("${customBgDataUrl}") center/cover fixed no-repeat`;
+            document.body.classList.add('custom-bg-active');
+            return;
+        }
+
+        document.body.classList.remove('custom-bg-active');
+        const bgObj = BACKGROUNDS.find(b => b.id === state.activeBg) || BACKGROUNDS[0];
+        document.body.style.background = bgObj.css;
+        document.body.style.backgroundAttachment = 'fixed';
+    }
+
+    function getXpNeeded(lvl) {
+        return Math.floor(70 * Math.pow(1.32, lvl - 1));
+    }
+
+    function getRankTitle(lvl) {
+        let title = RANKS[0].title;
+        for (const r of RANKS) {
+            if (lvl >= r.lvl) title = r.title;
+        }
+        return title;
+    }
+
+    function getHintCost(baseCost) {
+        const discount = Math.min(0.3, (state.upgrades.hintDiscount || 0) * 0.1);
+        return Math.max(5, Math.round(baseCost * (1 - discount)));
+    }
+
+    // ============================================================================
+    // 6. ГЕНЕРАТОР ФИЛВОРДА С АНТИПОВТОРОМ СЛОВ
+    // ============================================================================
+    function getAutoGridSize(lvl) {
+        if (lvl <= 4) return 4;
+        if (lvl <= 11) return 5;
+        return 6;
+    }
+
+    function getEffectiveGridSize() {
+        const unlocked6x6 = state.maxLevel >= 12;
+        if (unlocked6x6 && [4, 5, 6].includes(state.preferredGridSize)) {
+            return state.preferredGridSize;
+        }
+        return getAutoGridSize(state.gameLevel);
+    }
+
+    function getOrthoNeighbors(idx, size) {
+        const r = Math.floor(idx / size);
+        const c = idx % size;
+        const res = [];
+        if (r > 0) res.push((r - 1) * size + c);
+        if (r < size - 1) res.push((r + 1) * size + c);
+        if (c > 0) res.push(r * size + (c - 1));
+        if (c < size - 1) res.push(r * size + (c + 1));
+        return res;
+    }
+
+    function generateHamiltonianPath(size) {
+        const total = size * size;
+        let path = [];
+        for (let r = 0; r < size; r++) {
+            if (r % 2 === 0) {
+                for (let c = 0; c < size; c++) path.push(r * size + c);
+            } else {
+                for (let c = size - 1; c >= 0; c--) path.push(r * size + c);
+            }
+        }
+
+        const iterations = total * 20;
+        for (let it = 0; it < iterations; it++) {
+            if (Math.random() < 0.5) path.reverse();
+            const endNode = path[total - 1];
+            const prevNode = path[total - 2];
+            const nbrs = getOrthoNeighbors(endNode, size).filter(n => n !== prevNode);
+            if (nbrs.length === 0) continue;
+
+            const target = nbrs[Math.floor(Math.random() * nbrs.length)];
+            const targetPos = path.indexOf(target);
+            if (targetPos >= 0 && targetPos < total - 2) {
+                const tail = path.slice(targetPos + 1).reverse();
+                path = path.slice(0, targetPos + 1).concat(tail);
+            }
+        }
+        return path;
+    }
+
+    function pickWordsSummingTo(totalCells, themeWords, recentSet) {
+        const minLen = totalCells === 16 ? 3 : 4;
+        const maxLen = totalCells === 16 ? 5 : 7;
+
+        function tryBuild(pool, lo, hi) {
+            const byLen = new Map();
+            const shuffled = [...pool].sort(() => Math.random() - 0.5);
+            for (const w of shuffled) {
+                const l = w.norm.length;
+                if (!byLen.has(l)) byLen.set(l, []);
+                byLen.get(l).push(w);
+            }
+
+            const used = new Set();
+            const chosen = [];
+            let steps = 0;
+            const MAX_STEPS = 4000;
+
+            function backtrack(rem) {
+                if (++steps > MAX_STEPS) return false;
+                if (rem === 0) return true;
+                if (rem < 3) return false;
+
+                const lens = [];
+                for (let l = lo; l <= hi; l++) {
+                    if (l <= rem && byLen.has(l)) lens.push(l);
+                }
+                lens.sort(() => Math.random() - 0.5);
+
+                for (const l of lens) {
+                    const arr = byLen.get(l);
+                    const candidate = arr.find(w => !used.has(w.norm));
+                    if (!candidate) continue;
+
+                    used.add(candidate.norm);
+                    chosen.push(candidate);
+                    if (backtrack(rem - l)) return true;
+                    chosen.pop();
+                    used.delete(candidate.norm);
+                }
+                return false;
+            }
+
+            return backtrack(totalCells) ? chosen : null;
+        }
+
+        // 1. Предпочитаем свежие слова темы (не из recentWords)
+        const freshWords = themeWords.filter(w => !recentSet.has(w.norm));
+        let res = tryBuild(freshWords, minLen, maxLen);
+        if (res) return res;
+
+        // 2. Свежие слова темы с расширенным диапазоном длин
+        res = tryBuild(freshWords, 3, 8);
+        if (res) return res;
+
+        // 3. Все слова темы (если свежих не хватило на точную сумму)
+        res = tryBuild(themeWords, 3, 8);
+        if (res) return res;
+
+        // 4. Резерв: общий словарь без недавних
+        const allFresh = Array.from(allDict.entries())
+            .filter(([norm]) => !recentSet.has(norm))
+            .map(([norm, v]) => ({ norm, ...v }));
+        res = tryBuild(allFresh, 3, 7);
+        if (res) return res;
+
+        const allArr = Array.from(allDict.entries()).map(([norm, v]) => ({ norm, ...v }));
+        return tryBuild(allArr, 3, 7) || themeWords.slice(0, 4);
+    }
+
+    function startLevel(keepTheme = false) {
+        if (state.gameLevel > state.maxLevel) {
+            state.maxLevel = state.gameLevel;
+        }
+
+        gridSize = getEffectiveGridSize();
+
+        if (!keepTheme) {
+            const candidates = THEMES.filter(t => t.id !== state.lastThemeId);
+            currentTheme = candidates[Math.floor(Math.random() * candidates.length)];
+            state.lastThemeId = currentTheme.id;
+        }
+
+        const totalCells = gridSize * gridSize;
+        const themePool = themeWordsMap.get(currentTheme.id);
+        const recentSet = new Set(state.recentWords || []);
+        const pickedWords = pickWordsSummingTo(totalCells, themePool, recentSet);
+        const hamPath = generateHamiltonianPath(gridSize);
+
+        // Обновляем историю недавних слов (храним до 70 последних)
+        const newNorms = pickedWords.map(w => w.norm);
+        state.recentWords = [...(state.recentWords || []), ...newNorms].slice(-70);
+
+        boardCells = Array.from({ length: totalCells }, (_, idx) => ({
+            idx,
+            row: Math.floor(idx / gridSize),
+            col: idx % gridSize,
+            char: '',
+            targetWordIdx: -1,
+            foundColorIdx: -1
+        }));
+
+        targetWords = [];
+        let cursor = 0;
+        pickedWords.forEach((wObj, wIdx) => {
+            const wordPath = hamPath.slice(cursor, cursor + wObj.norm.length);
+            cursor += wObj.norm.length;
+            wordPath.forEach((cellIdx, charIdx) => {
+                boardCells[cellIdx].char = wObj.norm[charIdx];
+                boardCells[cellIdx].targetWordIdx = wIdx;
+            });
+            targetWords.push({
+                norm: wObj.norm,
+                display: wObj.display,
+                def: wObj.def,
+                path: wordPath,
+                found: false,
+                boughtByHint: false,
+                colorIdx: wIdx % WORD_COLORS.length,
+                revealedCount: 0
+            });
+        });
+
+        bonusWords = [];
+        selectedPath = [];
+        isDragging = false;
+        activePointerId = null;
+        activeRiddleText = null;
+
+        updateHeaderUI();
+        renderTargetWordsPanel();
+        renderBoard();
+        renderBonusWords();
+        updateLiveWordUI();
+        saveState();
+    }
+
+    // ============================================================================
+    // 7. ОТРИСОВКА ИНТЕРФЕЙСА И ПОЛЯ
+    // ============================================================================
+    const boardGridEl = document.getElementById('boardGrid');
+    const boardFrameEl = document.getElementById('boardFrame');
+
+    function updateHeaderUI() {
+        document.getElementById('levelTitle').textContent = `УРОВЕНЬ ${state.gameLevel}`;
+        document.getElementById('themeName').textContent = currentTheme.name;
+        document.getElementById('themeIcon').textContent = currentTheme.icon;
+        document.getElementById('coinsDisplay').textContent = state.coins;
+        document.getElementById('rankLabel').textContent = getRankTitle(state.playerLevel);
+
+        const needed = getXpNeeded(state.playerLevel);
+        const pct = Math.min(100, Math.round((state.xp / needed) * 100));
+        document.getElementById('xpBar').style.width = `${pct}%`;
+
+        document.getElementById('riddleCostLabel').textContent = `${getHintCost(10)} 🪙`;
+        document.getElementById('letterCostLabel').textContent = `${getHintCost(15)} 🪙`;
+        document.getElementById('wordCostLabel').textContent = `${getHintCost(35)} 🪙`;
+    }
+
+    function renderTargetWordsPanel() {
+        const panel = document.getElementById('targetWordsPanel');
+        panel.innerHTML = '';
+
+        targetWords.forEach((tw) => {
+            const el = document.createElement('button');
+            if (tw.found) {
+                el.className = 'text-xs sm:text-sm font-black tracking-wider uppercase px-2 py-0.5 rounded-lg transition hover:scale-105 cursor-pointer animate-pop';
+                const col = WORD_COLORS[tw.colorIdx];
+                el.style.backgroundColor = col.bg;
+                el.style.color = col.text;
+                el.textContent = tw.display;
+                el.title = 'Нажмите, чтобы узнать значение';
+                el.addEventListener('click', () => openDefModal(tw.display, tw.def, `Тема: ${currentTheme.name}`));
+            } else {
+                el.className = 'flex items-center gap-0.5 px-1 py-0.5 cursor-default';
+                for (let i = 0; i < tw.norm.length; i++) {
+                    if (i < tw.revealedCount) {
+                        const chSpan = document.createElement('span');
+                        chSpan.className = 'text-xs font-black text-teal-300 uppercase leading-none';
+                        chSpan.textContent = tw.display[i];
+                        el.appendChild(chSpan);
+                    } else {
+                        const dot = document.createElement('span');
+                        dot.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-white/85 inline-block';
+                        el.appendChild(dot);
+                    }
+                }
+            }
+            panel.appendChild(el);
+        });
+    }
+
+    function renderBoard() {
+        boardGridEl.innerHTML = '';
+        boardGridEl.style.gridTemplateColumns = `repeat(${gridSize}, minmax(0, 1fr))`;
+
+        const fontClass = gridSize === 6
+            ? 'text-xl sm:text-2xl'
+            : gridSize === 5
+                ? 'text-2xl sm:text-3xl'
+                : 'text-3xl sm:text-4xl';
+
+        boardCells.forEach((cell) => {
+            const tile = document.createElement('div');
+            tile.className = `tile ${fontClass}`;
+            tile.dataset.idx = cell.idx;
+            tile.textContent = cell.char.toUpperCase();
+
+            // Найденные слова остаются окрашенными строго как отдельные скруглённые плитки (БЕЗ мостиков)
+            if (cell.foundColorIdx !== -1) {
+                const col = WORD_COLORS[cell.foundColorIdx];
+                tile.classList.add('found');
+                tile.style.backgroundColor = col.bg;
+                tile.style.color = col.text;
+            }
+
+            boardGridEl.appendChild(tile);
+        });
+    }
+
+    function renderBonusWords() {
+        const list = document.getElementById('bonusWordsList');
+        document.getElementById('bonusCount').textContent = `(${bonusWords.length})`;
+
+        if (bonusWords.length === 0) {
+            list.innerHTML = `<span class="text-[11px] text-purple-300/80 px-1">Слова не из темы уровня будут собираться здесь за +1 🪙</span>`;
+            return;
+        }
+
+        list.innerHTML = '';
+        bonusWords.forEach(item => {
+            const btn = document.createElement('button');
+            btn.className = 'px-2.5 py-1 rounded-xl bg-purple-700/80 hover:bg-amber-400 hover:text-purple-950 border border-purple-300/35 text-xs font-extrabold transition animate-pop';
+            btn.textContent = item.display;
+            btn.addEventListener('click', () => openDefModal(item.display, item.def, item.source));
+            list.appendChild(btn);
+        });
+    }
+
+    function updateSelectionVisuals() {
+        const tiles = boardGridEl.children;
+        for (let i = 0; i < tiles.length; i++) {
+            tiles[i].classList.remove('selecting');
+        }
+        selectedPath.forEach(idx => {
+            if (tiles[idx]) tiles[idx].classList.add('selecting');
+        });
+        updateLiveWordUI();
+    }
+
+    function updateLiveWordUI() {
+        const pill = document.getElementById('liveWordPill');
+        const riddlePill = document.getElementById('riddleHintPill');
+
+        if (selectedPath.length > 0) {
+            const w = selectedPath.map(i => boardCells[i].char).join('');
+            pill.textContent = w.toUpperCase();
+            pill.classList.remove('hidden');
+            riddlePill.classList.add('hidden');
+        } else {
+            pill.classList.add('hidden');
+            if (activeRiddleText) {
+                riddlePill.textContent = `🔮 ${activeRiddleText}`;
+                riddlePill.classList.remove('hidden');
+            } else {
+                riddlePill.classList.add('hidden');
+            }
+        }
+    }
+
+    // ============================================================================
+    // 8. УПРАВЛЕНИЕ СВАЙПОМ (ЗАЩИТА ОТ ЗАЛИПАНИЯ НА ANDROID WEBVIEW / MOBILE)
+    // ============================================================================
+    function isOrthoAdjacent(a, b) {
+        const r1 = Math.floor(a / gridSize), c1 = a % gridSize;
+        const r2 = Math.floor(b / gridSize), c2 = b % gridSize;
+        return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
+    }
+
+    function handlePointerEnterTile(idx) {
+        if (selectedPath.length === 0) {
+            selectedPath.push(idx);
+            updateSelectionVisuals();
+            return;
+        }
+        const last = selectedPath[selectedPath.length - 1];
+        if (idx === last) return;
+
+        // Шаг назад при возврате пальца
+        if (selectedPath.length >= 2 && idx === selectedPath[selectedPath.length - 2]) {
+            selectedPath.pop();
+            updateSelectionVisuals();
+            return;
+        }
+
+        if (!selectedPath.includes(idx) && isOrthoAdjacent(last, idx)) {
+            selectedPath.push(idx);
+            updateSelectionVisuals();
+        }
+    }
+
+    function finishGesture(shouldSubmit = true) {
+        if (!isDragging && selectedPath.length === 0) return;
+
+        const wasDragged = draggedAcross;
+        const pathSnap = [...selectedPath];
+
+        isDragging = false;
+        activePointerId = null;
+        pointerStartIdx = -1;
+        draggedAcross = false;
+        selectedPath = [];
+        updateSelectionVisuals();
+
+        if (!shouldSubmit) return;
+
+        // Короткий тап по уже найденной плитке -> показать значение слова
+        if (!wasDragged && pathSnap.length === 1) {
+            const cell = boardCells[pathSnap[0]];
+            if (cell && cell.foundColorIdx !== -1) {
+                const tw = targetWords[cell.targetWordIdx];
+                if (tw) openDefModal(tw.display, tw.def, `Тема: ${currentTheme.name}`);
+            }
+            return;
+        }
+
+        if (pathSnap.length >= 3) {
+            submitSelection(pathSnap);
+        }
+    }
+
+    // Блокируем контекстное меню и перетаскивание на игровом поле (причина залипания на Android)
+    boardFrameEl.addEventListener('contextmenu', (e) => e.preventDefault());
+    boardFrameEl.addEventListener('dragstart', (e) => e.preventDefault());
+
+    boardGridEl.addEventListener('pointerdown', (e) => {
+        const tile = e.target.closest('.tile');
+        if (!tile) return;
+        e.preventDefault();
+
+        const idx = parseInt(tile.dataset.idx, 10);
+        activePointerId = e.pointerId;
+        pointerStartIdx = idx;
+        draggedAcross = false;
+        isDragging = true;
+        selectedPath = [idx];
+        updateSelectionVisuals();
+    });
+
+    window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        if (activePointerId !== null && e.pointerId !== activePointerId) return;
+
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        const tile = el ? el.closest('.tile') : null;
+        if (!tile) return;
+        const idx = parseInt(tile.dataset.idx, 10);
+        if (idx !== pointerStartIdx) draggedAcross = true;
+        handlePointerEnterTile(idx);
+    }, { passive: true });
+
+    window.addEventListener('pointerup', (e) => {
+        if (!isDragging) return;
+        if (activePointerId !== null && e.pointerId !== activePointerId) return;
+        finishGesture(true);
+    });
+
+    window.addEventListener('pointercancel', () => finishGesture(false));
+    window.addEventListener('touchend', () => {
+        if (isDragging) finishGesture(true);
+    }, { passive: true });
+    window.addEventListener('touchcancel', () => finishGesture(false), { passive: true });
+    window.addEventListener('blur', () => finishGesture(false));
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) finishGesture(false);
+    });
+
+    // ============================================================================
+    // 9. ПРОВЕРКА СЛОВА И СБАЛАНСИРОВАННАЯ ЭКОНОМИКА
+    // ============================================================================
+    async function submitSelection(pathSnap) {
+        if (isCheckingWiki) return;
+        const word = pathSnap.map(i => boardCells[i].char).join('');
+
+        // 1. Проверяем, совпадает ли слово с ненайденным целевым словом уровня
+        const usesLockedCell = pathSnap.some(idx => boardCells[idx].foundColorIdx !== -1);
+        const targetIdx = targetWords.findIndex(tw => !tw.found && tw.norm === word);
+
+        if (targetIdx !== -1 && !usesLockedCell) {
+            const tw = targetWords[targetIdx];
+            const sameCells = pathSnap.length === tw.path.length &&
+                pathSnap.every(idx => tw.path.includes(idx));
+
+            if (sameCells) {
+                revealTargetWord(targetIdx, pathSnap[pathSnap.length - 1], false);
+                return;
+            }
+        }
+
+        // 2. Уже найдено ранее?
+        if (bonusWords.some(b => b.norm === word) || targetWords.some(t => t.found && t.norm === word)) {
+            showToast(`Слово «${word.toUpperCase()}» уже найдено!`);
+            shakeBoard();
+            return;
+        }
+
+        // 3. Проверка по встроенному словарю (бонусное слово)
+        if (allDict.has(word)) {
+            const entry = allDict.get(word);
+            acceptBonusWord(word, entry.display, entry.def, 'Словарь Словограда', pathSnap[pathSnap.length - 1]);
+            return;
+        }
+
+        // 4. Фоновая проверка через Русский Викисловарь
+        isCheckingWiki = true;
+        showToast(`Проверяем «${word.toUpperCase()}»...`);
+        const wikiRes = await checkWordOnWiktionary(word);
+        isCheckingWiki = false;
+
+        if (wikiRes.valid) {
+            acceptBonusWord(word, wikiRes.display, wikiRes.def, 'Русский Викисловарь', pathSnap[pathSnap.length - 1]);
+        } else {
+            showToast(`Слово «${word.toUpperCase()}» не найдено`);
+            shakeBoard();
+        }
+    }
+
+    /**
+     * Открытие целевого слова темы.
+     * Если boughtByHint === true, заработок монет и опыта ПОЛНОСТЬЮ отключён (+0 🪙, +0 XP).
+     */
+    function revealTargetWord(targetIdx, anchorTileIdx, boughtByHint = false) {
+        const tw = targetWords[targetIdx];
+        if (tw.found) return;
+        tw.found = true;
+        tw.boughtByHint = boughtByHint;
+        activeRiddleText = null;
+
+        tw.path.forEach(cellIdx => {
+            boardCells[cellIdx].foundColorIdx = tw.colorIdx;
+        });
+
+        Array.from(boardGridEl.children).forEach(t => t.classList.remove('hint-glow'));
+
+        if (!boughtByHint) {
+            const xpMult = 1 + (state.upgrades.xpBoost || 0) * 0.2;
+            const earnedCoins = 2;
+            const earnedXp = Math.round(10 * xpMult);
+
+            state.coins += earnedCoins;
+            state.totalWordsFound++;
+            addXp(earnedXp);
+            spawnFloatPop(anchorTileIdx, `+${earnedCoins} 🪙`, '#fde047');
+        } else {
+            spawnFloatPop(anchorTileIdx, `Открыто`, '#e9d5ff');
+        }
+
+        renderBoard();
+        renderTargetWordsPanel();
+        updateHeaderUI();
+        updateLiveWordUI();
+        saveState();
+
+        if (targetWords.every(w => w.found)) {
+            setTimeout(showLevelCompleteModal, 420);
+        }
+    }
+
+    function acceptBonusWord(norm, display, def, source, anchorTileIdx) {
+        bonusWords.unshift({ norm, display, def, source });
+
+        const xpMult = 1 + (state.upgrades.xpBoost || 0) * 0.2;
+        const earnedCoins = 1;
+        const earnedXp = Math.round(3 * xpMult);
+
+        state.coins += earnedCoins;
+        state.totalWordsFound++;
+        addXp(earnedXp);
+
+        spawnFloatPop(anchorTileIdx, `+${earnedCoins} 🪙`, '#5eead4');
+        showToast(`Бонусное слово «${display.toUpperCase()}» (+${earnedCoins} 🪙)`);
+
+        renderBonusWords();
+        updateHeaderUI();
+        saveState();
+    }
+
+    function addXp(amount) {
+        state.xp += amount;
+        let needed = getXpNeeded(state.playerLevel);
+        while (state.xp >= needed) {
+            state.xp -= needed;
+            state.playerLevel++;
+            state.coins += 10;
+            needed = getXpNeeded(state.playerLevel);
+            showToast(`Новый ранг: ${getRankTitle(state.playerLevel)}! (+10 🪙)`);
+        }
+    }
+
+    function showLevelCompleteModal() {
+        const totalWords = targetWords.length;
+        const manualCount = targetWords.filter(w => !w.boughtByHint).length;
+        const manualRatio = totalWords > 0 ? manualCount / totalWords : 0;
+
+        // Базово +6 монет пропорционально доле найденных вручную слов
+        const rewardCoins = Math.round(6 * manualRatio);
+        const rewardXp = Math.round(20 * manualRatio);
+
+        state.coins += rewardCoins;
+        if (rewardXp > 0) addXp(rewardXp);
+
+        // Случайное выпадение нового фона (~40% шанс или гарантированно каждые 3 уровня)
+        droppedBgId = null;
+        const lockedBgs = BACKGROUNDS.filter(b => !state.unlockedBgs.includes(b.id));
+        const bgDropBox = document.getElementById('bgDropBox');
+
+        if (lockedBgs.length > 0) {
+            state.levelsSinceBgDrop = (state.levelsSinceBgDrop || 0) + 1;
+            const shouldDrop = state.levelsSinceBgDrop >= 3 || Math.random() < 0.4;
+            if (shouldDrop) {
+                const picked = lockedBgs[Math.floor(Math.random() * lockedBgs.length)];
+                state.unlockedBgs.push(picked.id);
+                state.levelsSinceBgDrop = 0;
+                droppedBgId = picked.id;
+
+                document.getElementById('bgDropPreview').style.background = picked.css;
+                document.getElementById('bgDropName').textContent = picked.name;
+                bgDropBox.classList.remove('hidden');
+            } else {
+                bgDropBox.classList.add('hidden');
+            }
+        } else {
+            bgDropBox.classList.add('hidden');
+        }
+
+        updateHeaderUI();
+        saveState();
+
+        document.getElementById('winTitle').textContent = `Уровень ${state.gameLevel} пройден!`;
+        document.getElementById('winSubtitle').textContent = manualCount === 0
+            ? 'Все слова открыты подсказкой — награда за уровень 0 🪙'
+            : `Тема «${currentTheme.name}» разгадана!`;
+        document.getElementById('winCoins').textContent = `+${rewardCoins} 🪙`;
+        document.getElementById('winXp').textContent = `+${rewardXp} XP`;
+
+        const modal = document.getElementById('winModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+
+    document.getElementById('bgDropEquipBtn').addEventListener('click', () => {
+        if (!droppedBgId) return;
+        state.activeBg = droppedBgId;
+        applyBackground();
+        saveState();
+        showToast('Новый фон установлен!');
+    });
+
+    // ============================================================================
+    // 10. ПОДСКАЗКИ (Загадка 10, Буква 15, Слово 35)
+    // ============================================================================
+    function getNextUnfoundTarget() {
+        return targetWords.find(tw => !tw.found) || null;
+    }
+
+    document.getElementById('hintRiddleBtn').addEventListener('click', () => {
+        const target = getNextUnfoundTarget();
+        if (!target) return;
+        const cost = getHintCost(10);
+        if (state.coins < cost) return showToast(`Нужно ${cost} 🪙 для загадки`);
+
+        state.coins -= cost;
+        activeRiddleText = `${target.def} (${target.norm.length} букв)`;
+        updateHeaderUI();
+        updateLiveWordUI();
+        saveState();
+        openDefModal(`Загадка (${target.norm.length} букв)`, target.def, `Подсказка • Тема: ${currentTheme.name}`);
+    });
+
+    document.getElementById('riddleHintPill').addEventListener('click', () => {
+        if (activeRiddleText) {
+            openDefModal('Загадка слова', activeRiddleText, `Тема: ${currentTheme.name}`);
+        }
+    });
+
+    document.getElementById('hintLetterBtn').addEventListener('click', () => {
+        const target = getNextUnfoundTarget();
+        if (!target) return;
+        const cost = getHintCost(15);
+        if (state.coins < cost) return showToast(`Нужно ${cost} 🪙 для подсказки`);
+
+        state.coins -= cost;
+        if (target.revealedCount < target.norm.length) {
+            target.revealedCount++;
+        }
+        const revealIdx = target.path[Math.min(target.revealedCount - 1, target.path.length - 1)];
+
+        updateHeaderUI();
+        renderTargetWordsPanel();
+        saveState();
+
+        const tileEl = boardGridEl.children[revealIdx];
+        if (tileEl) {
+            Array.from(boardGridEl.children).forEach(t => t.classList.remove('hint-glow'));
+            tileEl.classList.add('hint-glow');
+        }
+        showToast(`Открыта буква «${target.display[target.revealedCount - 1].toUpperCase()}»!`);
+    });
+
+    document.getElementById('hintWordBtn').addEventListener('click', () => {
+        const targetIdx = targetWords.findIndex(tw => !tw.found);
+        if (targetIdx === -1) return;
+        const cost = getHintCost(35);
+        if (state.coins < cost) return showToast(`Нужно ${cost} 🪙 чтобы открыть слово`);
+
+        state.coins -= cost;
+        const tw = targetWords[targetIdx];
+        // boughtByHint = true -> +0 монет и +0 опыта
+        revealTargetWord(targetIdx, tw.path[0], true);
+        showToast(`Открыто слово «${tw.display.toUpperCase()}»`);
+    });
+
+    // ============================================================================
+    // 11. МОДАЛЬНЫЕ ОКНА: ЗНАЧЕНИЕ, ПРОКАЧКА, НАСТРОЙКИ
+    // ============================================================================
+    function openDefModal(title, meaning, source) {
+        document.getElementById('defTitle').textContent = title;
+        document.getElementById('defText').textContent = meaning;
+        document.getElementById('defSource').textContent = source;
+        const m = document.getElementById('defModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+    }
+
+    function closeDefModal() {
+        const m = document.getElementById('defModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+    }
+
+    document.getElementById('closeDefBtn').addEventListener('click', closeDefModal);
+    document.getElementById('okDefBtn').addEventListener('click', closeDefModal);
+    document.getElementById('defModal').addEventListener('click', (e) => {
+        if (e.target.id === 'defModal') closeDefModal();
+    });
+
+    // Shop Modal
+    function openShopModal() {
+        renderShopList();
+        const m = document.getElementById('shopModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+    }
+    function closeShopModal() {
+        const m = document.getElementById('shopModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+    }
+
+    function renderShopList() {
+        document.getElementById('shopStatsSummary').textContent =
+            `Звание: ${getRankTitle(state.playerLevel)} (ур. ${state.playerLevel}) • Слов: ${state.totalWordsFound}`;
+
+        const list = document.getElementById('shopList');
+        list.innerHTML = '';
+
+        UPGRADES.forEach(u => {
+            const lvl = state.upgrades[u.id] || 0;
+            const isMax = lvl >= u.max;
+            const cost = Math.round(u.base * Math.pow(u.mult, lvl));
+
+            const row = document.createElement('div');
+            row.className = 'bg-purple-950/65 border border-purple-400/25 rounded-2xl p-3 flex items-center justify-between gap-2.5';
+            row.innerHTML = `
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-purple-800/80 flex items-center justify-center text-xl shrink-0">${u.icon}</div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xs font-black text-amber-200 truncate">${u.name}</span>
+                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-900 text-purple-200 font-bold">${lvl}/${u.max}</span>
+                        </div>
+                        <p class="text-[11px] text-purple-200/85 leading-snug mt-0.5">${u.desc}</p>
+                    </div>
+                </div>
+                <button class="${isMax ? 'btn-purple opacity-50' : 'btn-amber'} px-3 py-1.5 rounded-xl text-xs font-black shrink-0" ${isMax || state.coins < cost ? 'disabled' : ''}>
+                    ${isMax ? 'МАКС' : `${cost} 🪙`}
+                </button>
+            `;
+
+            const btn = row.querySelector('button');
+            if (!isMax) {
+                btn.addEventListener('click', () => {
+                    if (state.coins < cost) return;
+                    state.coins -= cost;
+                    state.upgrades[u.id]++;
+                    updateHeaderUI();
+                    renderShopList();
+                    saveState();
+                    showToast(`Улучшено: ${u.name}!`);
+                });
+            }
+            list.appendChild(row);
+        });
+    }
+
+    document.getElementById('openShopTopBtn').addEventListener('click', openShopModal);
+    document.getElementById('openShopCoinBtn').addEventListener('click', openShopModal);
+    document.getElementById('closeShopBtn').addEventListener('click', closeShopModal);
+    document.getElementById('shopModal').addEventListener('click', (e) => {
+        if (e.target.id === 'shopModal') closeShopModal();
+    });
+
+    // Settings Modal
+    function openSettingsModal() {
+        renderSettingsContent();
+        const m = document.getElementById('settingsModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+    }
+    function closeSettingsModal() {
+        const m = document.getElementById('settingsModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+        document.getElementById('importBox').classList.add('hidden');
+    }
+
+    function renderSettingsContent() {
+        // 1. Grid Size selector
+        const unlocked6x6 = state.maxLevel >= 12;
+        const badge = document.getElementById('gridUnlockBadge');
+        badge.textContent = unlocked6x6 ? 'Открыто!' : `Откроется на 12 ур. (сейчас ${state.maxLevel})`;
+        badge.className = unlocked6x6 ? 'text-[10px] font-bold text-emerald-300' : 'text-[10px] font-bold text-purple-300';
+
+        const gridBtns = document.getElementById('gridSizeButtons');
+        gridBtns.innerHTML = '';
+        const options = [
+            { val: 'auto', label: 'Авто' },
+            { val: 4, label: '4×4' },
+            { val: 5, label: '5×5' },
+            { val: 6, label: '6×6' }
+        ];
+        options.forEach(opt => {
+            const btn = document.createElement('button');
+            const isSelected = state.preferredGridSize === opt.val;
+            btn.className = `py-1.5 rounded-xl text-xs font-black transition ${
+                !unlocked6x6
+                    ? 'bg-purple-900/50 text-purple-400 cursor-not-allowed'
+                    : isSelected
+                        ? 'btn-amber'
+                        : 'bg-purple-900/80 text-purple-100 border border-purple-400/30 hover:bg-purple-800'
+            }`;
+            btn.textContent = unlocked6x6 ? opt.label : `🔒 ${opt.label}`;
+            if (unlocked6x6) {
+                btn.addEventListener('click', () => {
+                    state.preferredGridSize = opt.val;
+                    saveState();
+                    renderSettingsContent();
+                    const desiredSize = getEffectiveGridSize();
+                    const wrap = document.getElementById('rebuildNowWrap');
+                    if (desiredSize !== gridSize) {
+                        wrap.classList.remove('hidden');
+                    } else {
+                        wrap.classList.add('hidden');
+                    }
+                    showToast(`Выбран размер: ${opt.label}`);
+                });
+            }
+            gridBtns.appendChild(btn);
+        });
+
+        const desiredSize = getEffectiveGridSize();
+        document.getElementById('rebuildNowWrap').classList.toggle('hidden', !unlocked6x6 || desiredSize === gridSize);
+
+        // 2. Backgrounds Grid
+        document.getElementById('bgCountLabel').textContent = `${state.unlockedBgs.length}/${BACKGROUNDS.length}`;
+        const bgGrid = document.getElementById('bgGrid');
+        bgGrid.innerHTML = '';
+
+        BACKGROUNDS.forEach(bg => {
+            const isUnlocked = state.unlockedBgs.includes(bg.id);
+            const isActive = state.activeBg === bg.id;
+            const card = document.createElement('div');
+            card.className = `bg-card ${isActive ? 'active-bg' : ''} ${!isUnlocked ? 'locked-bg' : ''}`;
+            card.style.background = bg.css;
+            card.innerHTML = `
+                <div class="absolute inset-0 bg-black/25 flex flex-col justify-between p-1.5">
+                    <div class="flex justify-end">
+                        ${!isUnlocked ? '<span class="text-xs">🔒</span>' : isActive ? '<span class="text-[10px] bg-amber-400 text-purple-950 font-black px-1.5 rounded-full">✓</span>' : ''}
+                    </div>
+                    <div class="text-[10px] font-black text-white drop-shadow leading-tight truncate">${bg.name}</div>
+                </div>
+            `;
+            if (isUnlocked) {
+                card.addEventListener('click', () => {
+                    state.activeBg = bg.id;
+                    applyBackground();
+                    saveState();
+                    renderSettingsContent();
+                    showToast(`Фон: ${bg.name}`);
+                });
+            } else {
+                card.addEventListener('click', () => showToast('Выпадает случайно за прохождение уровней!'));
+            }
+            bgGrid.appendChild(card);
+        });
+
+        // 3. Custom Photo Background (Level 25+)
+        const unlockedCustom = state.maxLevel >= 25;
+        const customStatus = document.getElementById('customBgStatus');
+        customStatus.textContent = unlockedCustom ? 'Открыто!' : `Откроется на 25 ур. (${state.maxLevel}/25)`;
+        customStatus.className = unlockedCustom ? 'text-[10px] font-bold text-emerald-300' : 'text-[10px] font-bold text-purple-300';
+
+        const customWrap = document.getElementById('customBgControls');
+        if (!unlockedCustom) {
+            customWrap.innerHTML = `
+                <div class="text-center py-2 text-xs text-purple-300/90 font-bold bg-purple-900/40 rounded-xl border border-purple-400/20">
+                    🔒 Дойдите до 25 уровня, чтобы загружать свои фото
+                </div>
+            `;
+        } else {
+            customWrap.innerHTML = `
+                <div class="flex gap-2">
+                    <button id="uploadCustomBgBtn" class="btn-green flex-1 py-2 rounded-xl text-xs font-black uppercase">
+                        📷 Загрузить своё фото
+                    </button>
+                    ${customBgDataUrl ? `
+                        <button id="deleteCustomBgBtn" class="btn-red px-3 py-2 rounded-xl text-xs font-black uppercase" title="Удалить свой фон">
+                            🗑️
+                        </button>
+                    ` : ''}
+                </div>
+                ${customBgDataUrl && state.activeBg !== 'custom' ? `
+                    <button id="useCustomBgBtn" class="btn-amber w-full mt-2 py-1.5 rounded-xl text-xs font-black uppercase">
+                        Включить загруженное фото
+                    </button>
+                ` : ''}
+            `;
+
+            document.getElementById('uploadCustomBgBtn').addEventListener('click', () => {
+                document.getElementById('customBgInput').click();
+            });
+            const delBtn = document.getElementById('deleteCustomBgBtn');
+            if (delBtn) {
+                delBtn.addEventListener('click', () => {
+                    customBgDataUrl = null;
+                    try { localStorage.removeItem(CUSTOM_BG_KEY); } catch (e) {}
+                    if (state.activeBg === 'custom') state.activeBg = 'classic';
+                    applyBackground();
+                    saveState();
+                    renderSettingsContent();
+                    showToast('Свой фон удалён');
+                });
+            }
+            const useBtn = document.getElementById('useCustomBgBtn');
+            if (useBtn) {
+                useBtn.addEventListener('click', () => {
+                    state.activeBg = 'custom';
+                    applyBackground();
+                    saveState();
+                    renderSettingsContent();
+                    showToast('Свой фон включён!');
+                });
+            }
+        }
+    }
+
+    document.getElementById('rebuildNowBtn').addEventListener('click', () => {
+        closeSettingsModal();
+        startLevel(true);
+        showToast(`Поле перестроено (${gridSize}×${gridSize})`);
+    });
+
+    // Custom photo upload & Canvas compression (max 1080px, JPEG 0.72)
+    document.getElementById('customBgInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+                const maxDim = 1080;
+                let w = img.width;
+                let h = img.height;
+                if (w > maxDim || h > maxDim) {
+                    if (w > h) {
+                        h = Math.round((h * maxDim) / w);
+                        w = maxDim;
+                    } else {
+                        w = Math.round((w * maxDim) / h);
+                        h = maxDim;
+                    }
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+
+                try {
+                    const compressed = canvas.toDataURL('image/jpeg', 0.72);
+                    localStorage.setItem(CUSTOM_BG_KEY, compressed);
+                    customBgDataUrl = compressed;
+                    state.activeBg = 'custom';
+                    applyBackground();
+                    saveState();
+                    renderSettingsContent();
+                    showToast('Свой фон загружен и установлен!');
+                } catch (err) {
+                    showToast('Файл слишком большой для памяти устройства');
+                }
+            };
+            img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+    });
+
+    // Export / Import Save Code
+    document.getElementById('exportSaveBtn').addEventListener('click', () => {
+        try {
+            const jsonStr = JSON.stringify(state);
+            const encoded = btoa(unescape(encodeURIComponent(jsonStr)));
+            const ta = document.createElement('textarea');
+            ta.value = encoded;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Код сохранения скопирован в буфер!');
+        } catch (e) {
+            showToast('Не удалось скопировать код');
+        }
+    });
+
+    document.getElementById('toggleImportBtn').addEventListener('click', () => {
+        const box = document.getElementById('importBox');
+        box.classList.toggle('hidden');
+        if (!box.classList.contains('hidden')) {
+            document.getElementById('importCodeInput').focus();
+        }
+    });
+
+    document.getElementById('applyImportBtn').addEventListener('click', () => {
+        const raw = document.getElementById('importCodeInput').value.trim();
+        if (!raw) return showToast('Вставьте код сохранения');
+
+        try {
+            const jsonStr = decodeURIComponent(escape(atob(raw)));
+            const parsed = JSON.parse(jsonStr);
+            if (!parsed || typeof parsed !== 'object' || !parsed.gameLevel) {
+                return showToast('Неверный код сохранения');
+            }
+            state = {
+                ...DEFAULT_STATE,
+                ...parsed,
+                upgrades: { ...DEFAULT_STATE.upgrades, ...(parsed.upgrades || {}) },
+                unlockedBgs: Array.isArray(parsed.unlockedBgs) ? Array.from(new Set(['classic', ...parsed.unlockedBgs])) : ['classic']
+            };
+            saveState();
+            applyBackground();
+            closeSettingsModal();
+            startLevel();
+            showToast(`Прогресс загружен! Уровень ${state.gameLevel}`);
+        } catch (e) {
+            showToast('Ошибка: повреждённый код сохранения');
+        }
+    });
+
+    document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
+    document.getElementById('closeSettingsBtn').addEventListener('click', closeSettingsModal);
+    document.getElementById('settingsModal').addEventListener('click', (e) => {
+        if (e.target.id === 'settingsModal') closeSettingsModal();
+    });
+
+    document.getElementById('nextLevelBtn').addEventListener('click', () => {
+        const m = document.getElementById('winModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+        state.gameLevel++;
+        startLevel();
+    });
+
+    // ============================================================================
+    // 12. ВСПОМОГАТЕЛЬНЫЕ ЭФФЕКТЫ
+    // ============================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.remove('opacity-0', 'translate-y-3');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+            t.classList.add('opacity-0', 'translate-y-3');
+        }, 2200);
+    }
+
+    function shakeBoard() {
+        boardGridEl.classList.remove('animate-shake');
+        void boardGridEl.offsetWidth;
+        boardGridEl.classList.add('animate-shake');
+    }
+
+    function spawnFloatPop(tileIdx, text, color) {
+        const tile = boardGridEl.children[tileIdx];
+        if (!tile) return;
+        const rect = tile.getBoundingClientRect();
+        const el = document.createElement('div');
+        el.className = 'float-pop text-sm sm:text-base';
+        el.style.left = `${rect.left + rect.width / 2}px`;
+        el.style.top = `${rect.top + rect.height / 2}px`;
+        el.style.color = color;
+        el.textContent = text;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 1000);
+    }
+
+    // Start Game
+    window.onload = function () {
+        initDictionaries();
+        loadState();
+        startLevel();
+    };
+    </script>
+</body>
+</html>
